@@ -30,8 +30,12 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
   final _servingsController = TextEditingController(text: '8');
   final _picker = ImagePicker();
 
-  final List<File> _selectedImages = [];
-  final List<String> _existingImages = [];
+  static const int _maxPhotos = 12;
+  static const int _maxCategories = 5;
+
+  /// Photos in display order; the first one is the cover. Each entry is
+  /// either an already-uploaded URL or a newly picked file.
+  final List<_Photo> _photosList = [];
   final List<Map<String, dynamic>> _sizes = [
     {'name': 'Small', 'multiplier': 1.0},
     {'name': 'Medium', 'multiplier': 1.5},
@@ -50,13 +54,13 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
   bool _isLoading = false;
   bool _showAllCategories = false;
   bool _isAvailable = true;
-  String? _selectedCategory;
+  final List<String> _selectedCategories = [];
   String? _categoryError;
   String? _targetAgeGroup;
   String? _targetGender;
 
   bool get _editing => widget.cake != null;
-  int get _photoCount => _existingImages.length + _selectedImages.length;
+  int get _photoCount => _photosList.length;
 
   @override
   void initState() {
@@ -76,8 +80,9 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
     _isAvailable = cake['isAvailable'] != false;
     _targetAgeGroup = cake['targetAgeGroup']?.toString();
     _targetGender = cake['targetGender']?.toString();
-    _existingImages.addAll(
-      List<String>.from(cake['images'] ?? const <String>[]),
+    _photosList.addAll(
+      List<String>.from(cake['images'] ?? const <String>[])
+          .map((url) => _Photo(url: url)),
     );
     final flavors = cake['flavors'];
     if (flavors is List && flavors.isNotEmpty) {
@@ -94,25 +99,18 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
               'multiplier': (size['multiplier'] as num?)?.toDouble() ?? 1,
             }));
     }
-    _selectedCategory = _categoryFrom(cake['tags']);
-    if (_selectedCategory != null &&
-        !CategoryUtils.getHomePageCategories().contains(_selectedCategory)) {
+    _selectedCategories.addAll(CategoryUtils.categoriesOf(
+      categories: List<String>.from(
+        (cake['categories'] as List?)?.map((e) => e.toString()) ?? const [],
+      ),
+      tags: List<String>.from(
+        (cake['tags'] as List?)?.map((e) => e.toString()) ?? const [],
+      ),
+    ));
+    if (_selectedCategories
+        .any((c) => !CategoryUtils.getHomePageCategories().contains(c))) {
       _showAllCategories = true;
     }
-  }
-
-  String? _categoryFrom(dynamic tags) {
-    if (tags is! List) return null;
-    final keys = CategoryUtils.getAllCategoryKeys();
-    for (final tag in tags) {
-      final text = tag.toString().toLowerCase();
-      for (final key in keys) {
-        if (text == key.toLowerCase() || text.contains(key.toLowerCase())) {
-          return key;
-        }
-      }
-    }
-    return null;
   }
 
   @override
@@ -194,7 +192,15 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
                     },
                   ),
                   const SizedBox(height: 16),
-                  Text('Category', style: Theme.of(context).textTheme.titleMedium),
+                  Text('Categories', style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Pick every occasion this cake fits (up to $_maxCategories). '
+                    'Customers find it under each one.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
                   const SizedBox(height: 8),
                   _categoryChips(l10n),
                   if (_categoryError != null)
@@ -239,96 +245,146 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
 
   Widget _photos() {
     final scheme = Theme.of(context).colorScheme;
-    return SizedBox(
-      height: 112,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          for (final url in _existingImages)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.network(
-                      url,
-                      width: 112,
-                      height: 112,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const SizedBox(
-                        width: 112,
-                        height: 112,
-                        child: Icon(Icons.broken_image_outlined),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: IconButton.filledTonal(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => setState(() => _existingImages.remove(url)),
-                      icon: const Icon(Icons.close, size: 16),
-                    ),
-                  ),
-                ],
-              ),
+    final textTheme = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text('Photos', style: textTheme.titleMedium),
+            const Spacer(),
+            Text(
+              '$_photoCount / $_maxPhotos',
+              style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
-          for (final image in _selectedImages)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Stack(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: Image.file(
-                      image,
-                      width: 112,
-                      height: 112,
-                      fit: BoxFit.cover,
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Add several angles. The first photo is the cover; tap a photo to '
+          'make it the cover.',
+          style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          height: 112,
+          child: ReorderableListView.builder(
+            scrollDirection: Axis.horizontal,
+            buildDefaultDragHandles: false,
+            itemCount: _photosList.length,
+            onReorder: (oldIndex, newIndex) {
+              setState(() {
+                if (newIndex > oldIndex) newIndex -= 1;
+                _photosList.insert(newIndex, _photosList.removeAt(oldIndex));
+              });
+            },
+            footer: _photoCount < _maxPhotos ? _addPhotoTile(scheme) : null,
+            itemBuilder: (context, index) {
+              final photo = _photosList[index];
+              return ReorderableDelayedDragStartListener(
+                key: ObjectKey(photo),
+                index: index,
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: GestureDetector(
+                    onTap: index == 0
+                        ? null
+                        : () => setState(() {
+                              _photosList.insert(0, _photosList.removeAt(index));
+                            }),
+                    child: Stack(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: ColoredBox(
+                            color: scheme.surfaceContainerHigh,
+                            child: photo.file != null
+                                ? Image.file(
+                                    photo.file!,
+                                    width: 112,
+                                    height: 112,
+                                    fit: BoxFit.cover,
+                                  )
+                                : Image.network(
+                                    photo.url!,
+                                    width: 112,
+                                    height: 112,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const SizedBox(
+                                      width: 112,
+                                      height: 112,
+                                      child: Icon(Icons.broken_image_outlined),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                        if (index == 0)
+                          Positioned(
+                            left: 6,
+                            bottom: 6,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: scheme.primary,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Cover',
+                                style: textTheme.labelSmall
+                                    ?.copyWith(color: scheme.onPrimary),
+                              ),
+                            ),
+                          ),
+                        Positioned(
+                          top: 4,
+                          right: 4,
+                          child: IconButton.filledTonal(
+                            visualDensity: VisualDensity.compact,
+                            tooltip: 'Remove photo',
+                            onPressed: () =>
+                                setState(() => _photosList.removeAt(index)),
+                            icon: const Icon(Icons.close, size: 16),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  Positioned(
-                    top: 4,
-                    right: 4,
-                    child: IconButton.filledTonal(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: () => setState(() => _selectedImages.remove(image)),
-                      icon: const Icon(Icons.close, size: 16),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          if (_photoCount < 5)
-            InkWell(
-              onTap: _pickImages,
-              borderRadius: BorderRadius.circular(12),
-              child: Ink(
-                width: _photoCount == 0 ? null : 112,
-                height: 112,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: scheme.outline),
                 ),
-                child: SizedBox(
-                  width: _photoCount == 0 ? MediaQuery.sizeOf(context).width - 32 : 112,
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.add_a_photo_outlined, color: scheme.primary),
-                      const SizedBox(height: 6),
-                      Text(
-                        _photoCount == 0 ? 'Add photos' : 'Add',
-                        style: Theme.of(context).textTheme.labelLarge,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _addPhotoTile(ColorScheme scheme) {
+    final empty = _photoCount == 0;
+    final width = empty ? MediaQuery.sizeOf(context).width - 32 : 112.0;
+    return InkWell(
+      key: const ValueKey('add-photo'),
+      onTap: _pickImages,
+      borderRadius: BorderRadius.circular(12),
+      child: Ink(
+        width: width,
+        height: 112,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: scheme.outline),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_a_photo_outlined, color: scheme.primary),
+            const SizedBox(height: 6),
+            Text(
+              empty ? 'Add photos (you can pick several)' : 'Add',
+              style: Theme.of(context).textTheme.labelLarge,
+              textAlign: TextAlign.center,
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -347,12 +403,18 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
             for (final category in categories)
               FilterChip(
                 label: Text(CategoryUtils.getLocalizedCategory(category, l10n)),
-                selected: _selectedCategory == category,
-                showCheckmark: false,
+                selected: _selectedCategories.contains(category),
                 onSelected: (selected) {
                   setState(() {
-                    _selectedCategory = selected ? category : null;
                     _categoryError = null;
+                    if (!selected) {
+                      _selectedCategories.remove(category);
+                    } else if (_selectedCategories.length < _maxCategories) {
+                      _selectedCategories.add(category);
+                    } else {
+                      _categoryError =
+                          'Up to $_maxCategories categories per cake';
+                    }
                   });
                 },
               ),
@@ -542,23 +604,34 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
   }
 
   Future<void> _pickImages() async {
-    if (_photoCount >= 5) return;
-    final images = await _picker.pickMultiImage();
+    if (_photoCount >= _maxPhotos) return;
+    final images = await _picker.pickMultiImage(
+      maxWidth: 2048,
+      maxHeight: 2048,
+      imageQuality: 85,
+    );
     if (!mounted || images.isEmpty) return;
+    var skipped = 0;
     setState(() {
       for (final image in images) {
-        if (_photoCount >= 5) break;
-        _selectedImages.add(File(image.path));
+        if (_photoCount >= _maxPhotos) {
+          skipped++;
+          continue;
+        }
+        _photosList.add(_Photo(file: File(image.path)));
       }
     });
+    if (skipped > 0) {
+      _message('Only $_maxPhotos photos per cake; $skipped not added');
+    }
   }
 
   Future<void> _saveCake() async {
     final formOk = _formKey.currentState!.validate();
-    if (_selectedCategory == null) {
-      setState(() => _categoryError = 'Choose a category');
+    if (_selectedCategories.isEmpty) {
+      setState(() => _categoryError = 'Choose at least one category');
     }
-    if (!formOk || _selectedCategory == null) return;
+    if (!formOk || _selectedCategories.isEmpty) return;
 
     if (_photoCount == 0) {
       _message('Add at least one photo');
@@ -567,9 +640,18 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final imageUrls = List<String>.from(_existingImages);
-      for (final image in _selectedImages) {
-        imageUrls.add(await AdminApiService.uploadImage(image));
+      // Upload new photos, keeping the order the admin arranged.
+      final imageUrls = <String>[];
+      for (var i = 0; i < _photosList.length; i++) {
+        final photo = _photosList[i];
+        if (photo.url != null) {
+          imageUrls.add(photo.url!);
+          continue;
+        }
+        final url = await AdminApiService.uploadImage(photo.file!);
+        // Don't re-upload this one if a later step fails and they retry.
+        _photosList[i] = _Photo(url: url);
+        imageUrls.add(url);
       }
 
       final cakeData = {
@@ -583,7 +665,9 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
         'basePrice': double.parse(_basePriceController.text.trim()),
         'sizes': _sizes,
         'flavors': _flavors,
-        'tags': [_selectedCategory!.toLowerCase()],
+        'categories': _selectedCategories,
+        // Tags mirror the categories for older app versions that filter on tags.
+        'tags': [for (final c in _selectedCategories) c.toLowerCase()],
         'prepTimeMinutes': int.parse(_prepTimeController.text.trim()),
         'servingsEstimate': int.parse(_servingsController.text.trim()),
         'isAvailable': _isAvailable,
@@ -623,4 +707,11 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
+}
+
+class _Photo {
+  _Photo({this.url, this.file}) : assert(url != null || file != null);
+
+  final String? url;
+  final File? file;
 }

@@ -1,7 +1,7 @@
 import '../../../../core/services/api_service.dart';
 import '../../../../core/services/storage_service.dart';
-import '../../../../core/services/cache_service.dart';
 import '../models/cake_model.dart';
+import '../../../../core/utils/category_utils.dart';
 import '../../../search/data/models/filter_options.dart';
 
 class CakeRepository {
@@ -9,22 +9,30 @@ class CakeRepository {
   static Future<CakeListResponse> getCakes({
     String? search,
     List<String>? tags,
+    List<String>? categories,
     double? minPrice,
     double? maxPrice,
     bool? isAvailable,
+    String? targetAgeGroup,
+    String? targetGender,
     int? limit,
-    int? offset,
+    int? page,
   }) async {
     try {
       final queryParams = <String, dynamic>{};
 
       if (search != null && search.isNotEmpty) queryParams['search'] = search;
       if (tags != null && tags.isNotEmpty) queryParams['tags'] = tags.join(',');
+      if (categories != null && categories.isNotEmpty) {
+        queryParams['category'] = categories.join(',');
+      }
       if (minPrice != null) queryParams['minPrice'] = minPrice;
       if (maxPrice != null) queryParams['maxPrice'] = maxPrice;
       if (isAvailable != null) queryParams['isAvailable'] = isAvailable;
+      if (targetAgeGroup != null) queryParams['targetAgeGroup'] = targetAgeGroup;
+      if (targetGender != null) queryParams['targetGender'] = targetGender;
       if (limit != null) queryParams['limit'] = limit;
-      if (offset != null) queryParams['offset'] = offset;
+      if (page != null) queryParams['page'] = page;
 
       final response = await ApiService.get(
         '/cakes',
@@ -66,14 +74,19 @@ class CakeRepository {
     }
   }
 
-  // Get cakes by category/tag
+  // Get cakes in a category (server-side filter, so it covers every cake,
+  // not just the ones already loaded).
   static Future<CakeListResponse> getCakesByCategory({
     required String category,
-    int limit = 20,
+    int limit = 50,
+    String? targetAgeGroup,
+    String? targetGender,
   }) async {
     try {
       return await getCakes(
-        tags: [category],
+        categories: [category],
+        targetAgeGroup: targetAgeGroup,
+        targetGender: targetGender,
         limit: limit,
         isAvailable: true,
       );
@@ -202,40 +215,9 @@ class CakeRepository {
     }
   }
 
-  // Get available categories (tags)
+  // Categories offered in filters: the fixed business list, main ones first.
   static Future<List<String>> getAvailableCategories() async {
-    try {
-      // Try to load from cache first
-      final cachedCategories = await CacheService.getCategories();
-      if (cachedCategories != null) {
-        return cachedCategories;
-      }
-
-      // Load from API and cache
-      final cakes = await getCakes(limit: 100);
-      final Set<String> categories = {};
-
-      for (final cake in cakes.data) {
-        categories.addAll(cake.tags);
-      }
-
-      final categoryList = categories.toList()..sort();
-
-      // Cache the data
-      await CacheService.setCategories(categoryList);
-
-      return categoryList;
-    } catch (e) {
-// print('DEBUG: Repository error loading categories: $e');
-      // Return the fixed categories that the business wants as fallback
-      return [
-        'Birthday',
-        'Wedding',
-        'Anniversary',
-        'Baby Shower',
-        'Faith Celebrations'
-      ];
-    }
+    return CategoryUtils.getAllCategoriesForHomePage();
   }
 
   // Get price range

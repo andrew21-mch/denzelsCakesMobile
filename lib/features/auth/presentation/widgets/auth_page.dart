@@ -16,6 +16,8 @@ class AuthPage extends StatelessWidget {
     required this.onSecondary,
     this.isLoading = false,
     this.loadingMessage,
+    this.skipLabel,
+    this.onSkip,
   });
 
   final String title;
@@ -28,6 +30,10 @@ class AuthPage extends StatelessWidget {
   final VoidCallback onSecondary;
   final bool isLoading;
   final String? loadingMessage;
+
+  /// Optional top-right action to leave without signing in.
+  final String? skipLabel;
+  final VoidCallback? onSkip;
 
   @override
   Widget build(BuildContext context) {
@@ -52,6 +58,15 @@ class AuthPage extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (onSkip != null && skipLabel != null)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: TextButton.icon(
+                                    onPressed: isLoading ? null : onSkip,
+                                    icon: const Icon(Icons.storefront_outlined),
+                                    label: Text(skipLabel!),
+                                  ),
+                                ),
                               Image.asset(
                                 'assets/images/logo.png',
                                 height: 40,

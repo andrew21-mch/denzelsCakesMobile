@@ -3,6 +3,7 @@ import '../../../../shared/theme/app_theme.dart';
 import '../../data/auth_repository.dart';
 import '../../../../core/services/api_service.dart';
 import '../widgets/auth_page.dart';
+import '../../../../core/utils/auth_gate.dart';
 import 'package:denzels_cakes/l10n/app_localizations.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -90,18 +91,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
       });
 
       if (mounted) {
-        // Check user role and navigate accordingly
+        final l10n = AppLocalizations.of(context)!;
+        final messenger = ScaffoldMessenger.of(context);
+        final navigator = Navigator.of(context);
         if (authResponse.user.role == 'admin') {
-          // Navigate to admin dashboard for admin users
-          Navigator.of(context).pushReplacementNamed('/admin');
+          AuthGate.finishSignIn(context, isAdmin: true);
+        } else if (navigator.canPop()) {
+          // Back to the sign-in screen, which returns the user to where they
+          // were before (e.g. checkout).
+          navigator.pop(true);
         } else {
-          // Navigate to home for regular users
-          Navigator.of(context).pushReplacementNamed('/home');
+          AuthGate.finishSignIn(context, isAdmin: false);
         }
 
         // Show success message
-        final l10n = AppLocalizations.of(context)!;
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(l10n.registrationSuccessful),
             backgroundColor: AppTheme.successColor,

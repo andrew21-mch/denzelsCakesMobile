@@ -41,8 +41,9 @@ class _SplashScreenState extends State<SplashScreen>
   }
 
   Future<String> _destination() async {
+    // Anyone can browse cakes; sign-in is asked for only at checkout/profile.
     final isLoggedIn = await AuthRepository.isLoggedIn();
-    if (!isLoggedIn) return '/login';
+    if (!isLoggedIn) return '/home';
 
     final user = await AuthRepository.getCurrentUser();
     if (user != null && user.role == 'admin') return '/admin';

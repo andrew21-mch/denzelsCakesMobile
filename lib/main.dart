@@ -64,10 +64,11 @@ void main() async {
   await CartService.loadCart();
 
   ApiService.onSessionExpired = () {
-    appNavigatorKey.currentState?.pushNamedAndRemoveUntil(
-      '/login',
-      (route) => false,
-    );
+    // Keep the shop open behind the sign-in screen, so a guest can still
+    // browse after an expired session.
+    final navigator = appNavigatorKey.currentState;
+    navigator?.pushNamedAndRemoveUntil('/home', (route) => false);
+    navigator?.pushNamed('/login');
   };
 
   runApp(const CakeShopApp());

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:denzels_cakes/l10n/app_localizations.dart';
+import '../../../../core/utils/category_utils.dart';
 import 'dart:async';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/loading_overlay.dart';
@@ -66,13 +68,7 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       // Force use the exact same categories as home screen
       setState(() {
-        _categories = [
-          'Birthday',
-          'Wedding',
-          'Anniversary',
-          'Baby Shower',
-          'Faith Celebrations'
-        ];
+        _categories = CategoryUtils.getAllCategoriesForHomePage();
         _isLoadingCategories = false;
       });
 
@@ -88,13 +84,7 @@ class _SearchScreenState extends State<SearchScreen> {
     } catch (e) {
       // Use fallback categories if API fails - EXACTLY the same as home screen
       setState(() {
-        _categories = [
-          'Birthday',
-          'Wedding',
-          'Anniversary',
-          'Baby Shower',
-          'Faith Celebrations'
-        ];
+        _categories = CategoryUtils.getAllCategoriesForHomePage();
         _isLoadingCategories = false;
       });
     }
@@ -522,14 +512,15 @@ class _SearchScreenState extends State<SearchScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-              title,
+              CategoryUtils.getLocalizedCategory(
+                  title, AppLocalizations.of(context)!),
               style: const TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w600,
                 color: AppTheme.textPrimary,
               ),
               textAlign: TextAlign.center,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
           ],
@@ -736,7 +727,6 @@ class _SearchScreenState extends State<SearchScreen> {
 
     setState(() {
       _isSearching = true;
-      _selectedCategory = null; // Clear category selection when searching
     });
 
     // Add to recent searches
@@ -750,8 +740,8 @@ class _SearchScreenState extends State<SearchScreen> {
     try {
       final cakeResponse = await CakeRepository.searchCakesWithFilters(
         query: query,
-        filters: _currentFilters.hasActiveFilters ? _currentFilters : null,
-        limit: 20,
+        filters: _effectiveFilters,
+        limit: 50,
       );
       setState(() {
         _searchResults = cakeResponse.data;
@@ -780,24 +770,26 @@ class _SearchScreenState extends State<SearchScreen> {
     final query = _searchController.text.trim();
     
     if (query.isEmpty) {
+      if (_selectedCategory != null) {
+        await _performCategorySearch(_selectedCategory!);
+        return;
+      }
       setState(() {
         _isSearching = false;
         _searchResults = [];
-        _selectedCategory = null;
       });
       return;
     }
 
     setState(() {
       _isSearching = true;
-      _selectedCategory = null; // Clear category selection when searching
     });
 
     try {
       final cakeResponse = await CakeRepository.searchCakesWithFilters(
         query: query,
-        filters: _currentFilters.hasActiveFilters ? _currentFilters : null,
-        limit: 20,
+        filters: _effectiveFilters,
+        limit: 50,
       );
       setState(() {
         _searchResults = cakeResponse.data;
@@ -811,23 +803,35 @@ class _SearchScreenState extends State<SearchScreen> {
     }
   }
 
+  /// Filters from the filter dialog plus the selected category card.
+  FilterOptions? get _effectiveFilters {
+    var filters = _currentFilters;
+    if (_selectedCategory != null) {
+      filters = filters.copyWith(tags: [_selectedCategory!]);
+    }
+    return filters.hasActiveFilters ? filters : null;
+  }
+
   Future<void> _performCategorySearch(String category) async {
     setState(() {
       _isSearching = true;
     });
 
     try {
-      final cakeResponse =
-          await CakeRepository.searchCakes(query: category, limit: 20);
+      // Server-side category filter (case-insensitive, covers every cake),
+      // combined with any text and filters already applied.
+      final cakeResponse = await CakeRepository.searchCakesWithFilters(
+        query: _searchController.text.trim(),
+        filters: _effectiveFilters,
+        limit: 50,
+      );
+      if (!mounted) return;
       setState(() {
-        _searchResults = cakeResponse.data
-            .where((cake) => cake.tags.any(
-                (tag) => tag.toLowerCase().contains(category.toLowerCase())))
-            .toList();
+        _searchResults = cakeResponse.data;
         _isSearching = false;
       });
     } catch (e) {
-// print('DEBUG: Error searching cakes by category: $e');
+      if (!mounted) return;
       setState(() {
         _searchResults = [];
         _isSearching = false;
@@ -919,9 +923,11 @@ class _SearchScreenState extends State<SearchScreen> {
           setState(() {
             _currentFilters = filters;
           });
-          // Re-perform search with new filters if there's a current query
-          if (_searchController.text.isNotEmpty) {
+          // Re-run the current search or category with the new filters
+          if (_searchController.text.trim().isNotEmpty) {
             _performSearch(_searchController.text);
+          } else if (_selectedCategory != null) {
+            _performCategorySearch(_selectedCategory!);
           }
         },
       ),

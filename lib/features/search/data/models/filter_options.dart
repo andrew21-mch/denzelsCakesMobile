@@ -19,25 +19,35 @@ class FilterOptions {
     this.targetGender,
   });
 
+  static const Object _keep = Object();
+
+  /// Pass `null` explicitly to clear a field (e.g. `targetGender: null`);
+  /// leave it out to keep the current value.
   FilterOptions copyWith({
-    double? minPrice,
-    double? maxPrice,
-    List<String>? tags,
-    String? sortBy,
-    String? sortOrder,
-    bool? isAvailable,
-    String? targetAgeGroup,
-    String? targetGender,
+    Object? minPrice = _keep,
+    Object? maxPrice = _keep,
+    Object? tags = _keep,
+    Object? sortBy = _keep,
+    Object? sortOrder = _keep,
+    Object? isAvailable = _keep,
+    Object? targetAgeGroup = _keep,
+    Object? targetGender = _keep,
   }) {
     return FilterOptions(
-      minPrice: minPrice ?? this.minPrice,
-      maxPrice: maxPrice ?? this.maxPrice,
-      tags: tags ?? this.tags,
-      sortBy: sortBy ?? this.sortBy,
-      sortOrder: sortOrder ?? this.sortOrder,
-      isAvailable: isAvailable ?? this.isAvailable,
-      targetAgeGroup: targetAgeGroup ?? this.targetAgeGroup,
-      targetGender: targetGender ?? this.targetGender,
+      minPrice: identical(minPrice, _keep) ? this.minPrice : minPrice as double?,
+      maxPrice: identical(maxPrice, _keep) ? this.maxPrice : maxPrice as double?,
+      tags: identical(tags, _keep) ? this.tags : tags as List<String>?,
+      sortBy: identical(sortBy, _keep) ? this.sortBy : sortBy as String?,
+      sortOrder:
+          identical(sortOrder, _keep) ? this.sortOrder : sortOrder as String?,
+      isAvailable:
+          identical(isAvailable, _keep) ? this.isAvailable : isAvailable as bool?,
+      targetAgeGroup: identical(targetAgeGroup, _keep)
+          ? this.targetAgeGroup
+          : targetAgeGroup as String?,
+      targetGender: identical(targetGender, _keep)
+          ? this.targetGender
+          : targetGender as String?,
     );
   }
 
@@ -46,7 +56,8 @@ class FilterOptions {
 
     if (minPrice != null) params['minPrice'] = minPrice;
     if (maxPrice != null) params['maxPrice'] = maxPrice;
-    if (tags != null && tags!.isNotEmpty) params['tags'] = tags!.join(',');
+    // `tags` holds the selected categories (canonical keys).
+    if (tags != null && tags!.isNotEmpty) params['category'] = tags!.join(',');
     if (sortBy != null) params['sortBy'] = sortBy;
     if (sortOrder != null) params['sortOrder'] = sortOrder;
     if (isAvailable != null) params['isAvailable'] = isAvailable;
@@ -83,7 +94,7 @@ class FilterOptions {
     return other is FilterOptions &&
         other.minPrice == minPrice &&
         other.maxPrice == maxPrice &&
-        other.tags == tags &&
+        _sameList(other.tags, tags) &&
         other.sortBy == sortBy &&
         other.sortOrder == sortOrder &&
         other.isAvailable == isAvailable &&
@@ -95,13 +106,22 @@ class FilterOptions {
   int get hashCode {
     return minPrice.hashCode ^
         maxPrice.hashCode ^
-        tags.hashCode ^
+        Object.hashAll(tags ?? const []) ^
         sortBy.hashCode ^
         sortOrder.hashCode ^
         isAvailable.hashCode ^
         targetAgeGroup.hashCode ^
         targetGender.hashCode;
   }
+}
+
+bool _sameList(List<String>? a, List<String>? b) {
+  if (a == null || b == null) return a == b;
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return false;
+  }
+  return true;
 }
 
 // Predefined sort options

@@ -69,7 +69,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       await AuthRepository.logout();
       if (mounted) {
         Navigator.of(context)
-            .pushNamedAndRemoveUntil('/login', (route) => false);
+            .pushNamedAndRemoveUntil('/home', (route) => false);
       }
     } catch (e) {
 // print('DEBUG: Error during logout: $e');

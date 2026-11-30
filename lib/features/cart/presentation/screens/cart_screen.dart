@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/auth_gate.dart';
 import 'package:flutter/services.dart';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/loading_overlay.dart';
@@ -538,9 +539,9 @@ class _CartScreenState extends State<CartScreen> {
       ),
       child: SafeArea(
         child: ElevatedButton(
-          onPressed: () {
-            Navigator.pushNamed(context, '/checkout');
-          },
+          // Browsing and the cart work without an account; placing the
+          // order asks the user to sign in first.
+          onPressed: () => AuthGate.pushWhenSignedIn(context, '/checkout'),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppTheme.accentColor,
             foregroundColor: Colors.white,

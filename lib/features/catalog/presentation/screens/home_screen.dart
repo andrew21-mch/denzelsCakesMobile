@@ -11,7 +11,7 @@ import '../../../../core/services/cache_service.dart';
 import '../../../../core/services/api_service.dart';
 import 'package:denzels_cakes/l10n/app_localizations.dart';
 import '../../../../core/utils/category_utils.dart';
-import '../../../search/data/models/filter_options.dart';
+import '../../../../core/utils/auth_gate.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -39,7 +39,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   // Filter state
   String? _selectedCategory;
-  FilterOptions _currentFilters = const FilterOptions();
   String? _selectedAgeGroup;
   String? _selectedGender;
 
@@ -105,7 +104,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       } else {
         // Load from API and cache
         try {
-          final cakeResponse = await CakeRepository.getFeaturedCakes(limit: 10);
+          final cakeResponse = await CakeRepository.getFeaturedCakes(limit: 50);
           setState(() {
             _featuredCakes = cakeResponse.data;
             _filteredCakes = cakeResponse.data;
@@ -240,18 +239,59 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _filterCakesByCategory(String? category) {
-    setState(() {
-      _selectedCategory = category;
-      final source = _showingAllCakes ? _allCakes : _featuredCakes;
-      if (category == null) {
-        _filteredCakes = source;
-      } else {
-        _filteredCakes = source
-            .where((cake) => cake.tags.any(
-                (tag) => tag.toLowerCase().contains(category.toLowerCase())))
-            .toList();
-      }
-    });
+    setState(() => _selectedCategory = category);
+    _applyFilters();
+  }
+
+  bool get _hasActiveFilters =>
+      _searchController.text.trim().isNotEmpty ||
+      _selectedCategory != null ||
+      _selectedAgeGroup != null ||
+      _selectedGender != null;
+
+  int _filterRequest = 0;
+
+  /// Runs search, category and audience filters together on the server, so
+  /// results cover every cake rather than only the ones already loaded.
+  Future<void> _applyFilters() async {
+    final request = ++_filterRequest;
+    if (!_hasActiveFilters) {
+      setState(() {
+        _isSearching = false;
+        _filteredCakes = _showingAllCakes ? _allCakes : _featuredCakes;
+      });
+      return;
+    }
+
+    setState(() => _isSearching = true);
+    try {
+      final query = _searchController.text.trim();
+      final response = await CakeRepository.getCakes(
+        search: query.isEmpty ? null : query,
+        categories: _selectedCategory == null ? null : [_selectedCategory!],
+        targetAgeGroup: _selectedAgeGroup,
+        targetGender: _selectedGender,
+        isAvailable: true,
+        limit: 50,
+      );
+      if (!mounted || request != _filterRequest) return;
+      setState(() {
+        _filteredCakes = response.data;
+        _isSearching = false;
+      });
+    } catch (e) {
+      if (!mounted || request != _filterRequest) return;
+      setState(() {
+        _isSearching = false;
+        _filteredCakes = [];
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(ApiService.readableError(e)),
+          backgroundColor: AppTheme.errorColor,
+        ),
+      );
+    }
   }
 
   Future<void> _loadAllCakes() async {
@@ -260,6 +300,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _isLoading = true;
       _errorMessage = null;
       _selectedCategory = null;
+      _selectedAgeGroup = null;
+      _selectedGender = null;
       _isSearching = false;
       _searchController.clear();
     });
@@ -294,6 +336,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _showingAllCakes = false;
       _selectedCategory = null;
+      _selectedAgeGroup = null;
+      _selectedGender = null;
       _filteredCakes = _featuredCakes;
     });
   }
@@ -324,57 +368,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _updateFilters() {
-    setState(() {
-      _currentFilters = FilterOptions(
-        targetAgeGroup: _selectedAgeGroup,
-        targetGender: _selectedGender,
-      );
-    });
-    // Trigger search with new filters if there's a search query
-    if (_searchController.text.trim().isNotEmpty) {
-      _performRealTimeSearch();
-    }
+    _applyFilters();
   }
 
-  Future<void> _performRealTimeSearch() async {
-    final query = _searchController.text.trim();
-    
-    if (query.isEmpty) {
-      setState(() {
-        _isSearching = false;
-        _showingAllCakes = false;
-        _filteredCakes = _featuredCakes;
-        _selectedCategory = null;
-        _selectedAgeGroup = null;
-        _selectedGender = null;
-        _currentFilters = const FilterOptions();
-      });
-      return;
-    }
-
-    setState(() {
-      _isSearching = true;
-    });
-
-    try {
-      final searchResults = await CakeRepository.searchCakesWithFilters(
-        query: query,
-        filters: _currentFilters.hasActiveFilters ? _currentFilters : null,
-        limit: 20,
-      );
-      setState(() {
-        _filteredCakes = searchResults.data;
-        _isSearching = false;
-        _showingAllCakes = false;
-        _selectedCategory = null; // Clear category filter when searching
-      });
-    } catch (e) {
-      setState(() {
-        _isSearching = false;
-        _filteredCakes = [];
-      });
-    }
-  }
+  Future<void> _performRealTimeSearch() => _applyFilters();
 
   @override
   Widget build(BuildContext context) {
@@ -441,12 +438,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                           icon: const Icon(Icons.clear,
                                               color: AppTheme.textSecondary),
                                           onPressed: () {
-                                            setState(() {
-                                              _searchController.clear();
-                                              _selectedAgeGroup = null;
-                                              _selectedGender = null;
-                                              _currentFilters = const FilterOptions();
-                                            });
+                                            _searchController.clear();
+                                            _applyFilters();
                                           },
                                         )
                                       : null,
@@ -477,8 +470,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                             },
                           ),
                         ),
-                        // Filter Row
-                        if (_searchController.text.isNotEmpty) ...[
+                        // Audience filter row (works with search and category)
+                        ...[
                           const SizedBox(height: 12),
                           Row(
                             children: [
@@ -511,8 +504,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                         setState(() {
                                           _selectedAgeGroup = value;
                                           _selectedGender = null; // Reset gender when age group changes
-                                          _updateFilters();
                                         });
+                                        _updateFilters();
                                       },
                                       isExpanded: true,
                                       icon: const Icon(Icons.arrow_drop_down, color: AppTheme.accentColor),
@@ -556,8 +549,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                         onChanged: (value) {
                                           setState(() {
                                             _selectedGender = value;
-                                            _updateFilters();
                                           });
+                                          _updateFilters();
                                         },
                                         isExpanded: true,
                                         icon: const Icon(Icons.arrow_drop_down, color: AppTheme.accentColor),
@@ -566,7 +559,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                   ),
                                 ),
                               ],
-                              if (_currentFilters.hasActiveFilters) ...[
+                              if (_selectedAgeGroup != null) ...[
                                 const SizedBox(width: 8),
                                 IconButton(
                                   icon: const Icon(Icons.clear, color: AppTheme.textSecondary),
@@ -574,9 +567,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                                     setState(() {
                                       _selectedAgeGroup = null;
                                       _selectedGender = null;
-                                      _currentFilters = const FilterOptions();
                                     });
-                                    _performRealTimeSearch();
+                                    _applyFilters();
                                   },
                                   tooltip: 'Clear filters',
                                 ),
@@ -999,22 +991,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     };
     final other = <CakeStyle>[];
     for (final cake in cakes) {
-      String? match;
-      for (final key in order) {
-        final needle = key.toLowerCase();
-        if (cake.tags.any((tag) => tag.toLowerCase().contains(needle))) {
-          match = key;
-          break;
-        }
-      }
-      if (match == null) {
+      final categories = cake.effectiveCategories;
+      if (categories.isEmpty) {
         other.add(cake);
-      } else {
-        buckets[match]!.add(cake);
+        continue;
+      }
+      // A cake shows on the shelf of every category it belongs to.
+      for (final key in categories) {
+        (buckets[key] ??= <CakeStyle>[]).add(cake);
       }
     }
     final groups = <MapEntry<String, List<CakeStyle>>>[
-      for (final key in order)
+      for (final key in buckets.keys)
         if (buckets[key]!.isNotEmpty) MapEntry(key, buckets[key]!),
     ];
     if (other.isNotEmpty) groups.add(MapEntry('Other', other));
@@ -1179,7 +1167,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             Navigator.of(context).pushNamed('/cart');
             break;
           case 3:
-            Navigator.of(context).pushNamed('/profile');
+            AuthGate.pushWhenSignedIn(context, '/profile');
             break;
         }
       },

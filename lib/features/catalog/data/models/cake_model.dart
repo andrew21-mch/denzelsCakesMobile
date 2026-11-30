@@ -1,3 +1,5 @@
+import '../../../../core/utils/category_utils.dart';
+
 class CakeSize {
   final String name;
   final double multiplier;
@@ -34,6 +36,10 @@ class CakeStyle {
   final List<CakeSize> sizes;
   final List<String> flavors;
   final List<String> tags;
+
+  /// Canonical category keys (see CategoryUtils). Older cakes may only have
+  /// tags; use [CategoryUtils.categoriesOf] to read categories safely.
+  final List<String> categories;
   final int prepTimeMinutes;
   final int servingsEstimate;
   final bool isAvailable;
@@ -53,6 +59,7 @@ class CakeStyle {
     required this.sizes,
     required this.flavors,
     required this.tags,
+    this.categories = const [],
     required this.prepTimeMinutes,
     required this.servingsEstimate,
     required this.isAvailable,
@@ -80,6 +87,10 @@ class CakeStyle {
         flavors:
             (json['flavors'] as List?)?.map((e) => e.toString()).toList() ?? [],
         tags: (json['tags'] as List?)?.map((e) => e.toString()).toList() ?? [],
+        categories: (json['categories'] as List?)
+                ?.map((e) => e.toString())
+                .toList() ??
+            const [],
         prepTimeMinutes: (json['prepTimeMinutes'] as num?)?.toInt() ?? 0,
         servingsEstimate: (json['servingsEstimate'] as num?)?.toInt() ?? 1,
         isAvailable: json['isAvailable'] == true,
@@ -110,6 +121,7 @@ class CakeStyle {
         'sizes': sizes.map((e) => e.toJson()).toList(),
         'flavors': flavors,
         'tags': tags,
+        'categories': categories,
         'prepTimeMinutes': prepTimeMinutes,
         'servingsEstimate': servingsEstimate,
         'isAvailable': isAvailable,
@@ -119,6 +131,10 @@ class CakeStyle {
         'createdAt': createdAt?.toIso8601String(),
         'updatedAt': updatedAt?.toIso8601String(),
       };
+
+  /// Canonical categories, falling back to legacy tags for older cakes.
+  List<String> get effectiveCategories =>
+      CategoryUtils.categoriesOf(categories: categories, tags: tags);
 
   /// English stays in [description]. French is used when the app language is
   /// French and a French description was saved.

@@ -4,6 +4,7 @@ import '../../../../shared/theme/app_theme.dart';
 import '../../data/auth_repository.dart';
 import '../../../../core/services/api_service.dart';
 import '../widgets/auth_page.dart';
+import '../../../../core/utils/auth_gate.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -47,17 +48,16 @@ class _LoginScreenState extends State<LoginScreen> {
       });
 
       if (mounted) {
-        // Check user role and navigate accordingly
-        if (authResponse.user.role == 'admin') {
-          // Navigate to admin dashboard for admin users
-          Navigator.of(context).pushReplacementNamed('/admin');
-        } else {
-          // Navigate to home for regular users
-          Navigator.of(context).pushReplacementNamed('/home');
-        }
+        final messenger = ScaffoldMessenger.of(context);
+        // Admins go to the dashboard; customers go back to what they were
+        // doing (e.g. checkout), or to the shop.
+        AuthGate.finishSignIn(
+          context,
+          isAdmin: authResponse.user.role == 'admin',
+        );
 
         // Show success message
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(l10n.loginSuccessful),
             backgroundColor: AppTheme.successColor,
@@ -96,7 +96,15 @@ class _LoginScreenState extends State<LoginScreen> {
       primaryLabel: l10n.signIn,
       onPrimary: _handleLogin,
       secondaryLabel: l10n.createAccount,
-      onSecondary: () => Navigator.of(context).pushNamed('/register'),
+      onSecondary: () async {
+        final registered =
+            await Navigator.of(context).pushNamed('/register');
+        if (registered == true && context.mounted) {
+          AuthGate.finishSignIn(context, isAdmin: false);
+        }
+      },
+      skipLabel: l10n.browseCakes,
+      onSkip: () => AuthGate.continueAsGuest(context),
       child: Form(
         key: _formKey,
         child: Column(

@@ -136,6 +136,48 @@ class CategoryUtils {
     }
   }
 
+  static String _normalize(String value) => value
+      .toLowerCase()
+      .replaceAll(RegExp('[’`]'), "'")
+      .replaceAll(RegExp("[^a-z0-9']+"), ' ')
+      .trim();
+
+  static final Map<String, String> _lookup = {
+    for (final key in categoryKeyMap.keys) _normalize(key): key,
+  };
+
+  /// Maps any spelling ("birthday", "BABY-SHOWER") to the canonical key the
+  /// backend stores, or null when it is not a known category.
+  static String? canonical(String value) => _lookup[_normalize(value)];
+
+  /// Categories of a cake: its `categories` field, or — for cakes saved
+  /// before that field existed — categories derived from its tags.
+  static List<String> categoriesOf({
+    required List<String> categories,
+    required List<String> tags,
+  }) {
+    final result = <String>[];
+    for (final value in categories) {
+      final key = canonical(value);
+      if (key != null && !result.contains(key)) result.add(key);
+    }
+    if (result.isNotEmpty) return result;
+    for (final tag in tags) {
+      final key = canonical(tag);
+      if (key != null && !result.contains(key)) result.add(key);
+    }
+    if (result.isNotEmpty) return result;
+    for (final tag in tags) {
+      final text = _normalize(tag);
+      for (final key in categoryKeyMap.keys) {
+        if (text.contains(_normalize(key)) && !result.contains(key)) {
+          result.add(key);
+        }
+      }
+    }
+    return result;
+  }
+
   /// Get all category keys (for dropdowns, etc.)
   static List<String> getAllCategoryKeys() {
     return categoryKeyMap.keys.toList()..sort();

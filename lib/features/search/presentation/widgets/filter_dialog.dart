@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/category_utils.dart';
+import 'package:denzels_cakes/l10n/app_localizations.dart';
 import '../../../../shared/theme/app_theme.dart';
 import '../../data/models/filter_options.dart';
 import '../../../catalog/data/repositories/cake_repository.dart';
@@ -79,7 +81,7 @@ class _FilterDialogState extends State<FilterDialog> {
 
   void _toggleTag(String tag) {
     setState(() {
-      final tags = _currentFilters.tags ?? [];
+      final tags = List<String>.from(_currentFilters.tags ?? const <String>[]);
       if (tags.contains(tag)) {
         tags.remove(tag);
       } else {
@@ -337,7 +339,8 @@ class _FilterDialogState extends State<FilterDialog> {
           children: _availableTags.map((tag) {
             final isSelected = _currentFilters.tags?.contains(tag) ?? false;
             return FilterChip(
-              label: Text(tag),
+              label: Text(CategoryUtils.getLocalizedCategory(
+                  tag, AppLocalizations.of(context)!)),
               selected: isSelected,
               onSelected: (_) => _toggleTag(tag),
               selectedColor: AppTheme.accentColor.withValues(alpha: 0.2),

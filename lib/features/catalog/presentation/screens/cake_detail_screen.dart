@@ -4,6 +4,9 @@ import 'package:flutter/material.dart';
 // import 'dart:io';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/loading_overlay.dart';
+import '../../../../shared/widgets/cake_image_gallery.dart';
+import '../../../../core/utils/category_utils.dart';
+import 'package:denzels_cakes/l10n/app_localizations.dart';
 import '../../data/repositories/cake_repository.dart';
 import '../../data/models/cake_model.dart';
 import '../../../../core/services/favorites_service.dart';
@@ -44,6 +47,27 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
   bool _isInCart = false;
   int _currentCartQuantity = 0;
 
+  // Photo gallery
+  final PageController _galleryController = PageController();
+  int _photoIndex = 0;
+
+  double _galleryHeight(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    // Square on phones, capped so the details stay reachable.
+    return size.width.clamp(280.0, size.height * 0.62);
+  }
+
+  void _showPhoto(int index) {
+    setState(() => _photoIndex = index);
+    if (_galleryController.hasClients) {
+      _galleryController.animateToPage(
+        index,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -52,7 +76,7 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
 
   @override
   void dispose() {
-    // _customizationController.dispose(); // REMOVED - moved to checkout
+    _galleryController.dispose();
     super.dispose();
   }
 
@@ -310,77 +334,20 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
         slivers: [
           // App Bar with Image Carousel
           SliverAppBar(
-            expandedHeight: 300,
+            // Tall enough to show a typical (square or portrait) cake photo
+            // in full; photos are never cropped, see CakeImageGallery.
+            expandedHeight: _galleryHeight(context),
             pinned: true,
             backgroundColor: AppTheme.surfaceColor,
             foregroundColor: AppTheme.textPrimary,
             flexibleSpace: FlexibleSpaceBar(
-              background: Container(
-                color: AppTheme.surfaceColor,
-                child: cake.images.isNotEmpty
-                    ? Stack(
-                        children: [
-                          PageView.builder(
-                            itemCount: cake.images.length,
-                            itemBuilder: (context, index) {
-                              return Image.network(
-                                cake.images[index],
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return const Center(
-                                    child: Icon(
-                                      Icons.broken_image,
-                                      size: 120,
-                                      color: Colors.white,
-                                    ),
-                                  );
-                                },
-                                loadingBuilder: (context, child, progress) {
-                                  if (progress == null) return child;
-                                  return const Center(
-                                    child: CircularProgressIndicator(
-                                      valueColor: AlwaysStoppedAnimation<Color>(
-                                          Colors.white),
-                                    ),
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                          // Image counter indicator (bottom center)
-                          if (cake.images.length > 1)
-                            Positioned(
-                              bottom: 16,
-                              left: 0,
-                              right: 0,
-                              child: Center(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 12, vertical: 6),
-                                  decoration: BoxDecoration(
-                                    color: Colors.black.withValues(alpha: 0.6),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    '${cake.images.length} photos',
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      )
-                    : const Center(
-                        child: Icon(
-                          Icons.cake,
-                          size: 120,
-                          color: Colors.white,
-                        ),
-                      ),
+              collapseMode: CollapseMode.pin,
+              background: CakeImageGallery(
+                images: cake.images,
+                controller: _galleryController,
+                currentIndex: _photoIndex,
+                heroTagPrefix: 'cake-${cake.id}',
+                onPageChanged: (index) => setState(() => _photoIndex = index),
               ),
             ),
             actions: [
@@ -452,6 +419,31 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
                         ),
                       ],
                     ),
+
+                    if (cake.effectiveCategories.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final category in cake.effectiveCategories)
+                            Chip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(CategoryUtils.getLocalizedCategory(
+                                  category, AppLocalizations.of(context)!)),
+                            ),
+                        ],
+                      ),
+                    ],
+
+                    if (cake.images.length > 1) ...[
+                      const SizedBox(height: 16),
+                      CakeThumbnailStrip(
+                        images: cake.images,
+                        currentIndex: _photoIndex,
+                        onSelected: _showPhoto,
+                      ),
+                    ],
 
                     const SizedBox(height: 16),
 
