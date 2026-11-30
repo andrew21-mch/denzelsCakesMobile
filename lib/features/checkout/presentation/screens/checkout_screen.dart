@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'dart:io';
@@ -31,7 +32,9 @@ class CheckoutScreen extends StatefulWidget {
 class _CheckoutScreenState extends State<CheckoutScreen> {
   int _currentStep = 0;
   String _selectedAddress = 'home';
-  String _selectedPayment = 'card';
+  // Payment is always on delivery (cakes are priced as ranges and the final
+  // price is agreed with the customer), so there is no payment step.
+  String _selectedPayment = 'cash';
 
   final _instructionsController = TextEditingController();
   String? _targetAgeGroup; // Age group specification for the order
@@ -114,14 +117,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           _selectedAddress = defaultAddress.id ?? defaultAddress.type;
         }
 
-        // Select default payment method if available
-        if (paymentMethods.isNotEmpty) {
-          final defaultPaymentMethod = paymentMethods.firstWhere(
-            (method) => method.isDefault,
-            orElse: () => paymentMethods.first,
-          );
-          _selectedPayment = defaultPaymentMethod.type;
-        }
       });
     } catch (e) {
 // print('DEBUG: Error loading checkout data: $e');
@@ -224,8 +219,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         children: [
           _buildStepIndicator(0, 'Address', _currentStep >= 0),
           Expanded(child: _buildStepLine(_currentStep >= 1)),
-          _buildStepIndicator(1, 'Payment', _currentStep >= 1),
-          Expanded(child: _buildStepLine(_currentStep >= 2)),
           _buildStepIndicator(2, 'Customize', _currentStep >= 2),
           Expanded(child: _buildStepLine(_currentStep >= 3)),
           _buildStepIndicator(3, 'Review', _currentStep >= 3),
@@ -2172,9 +2165,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
           // Payment Method
           _buildSummarySection(
-            'Payment Method',
-            _getPaymentMethodDisplayNameForReview(_selectedPayment),
-            _getPaymentMethodIconForReview(_selectedPayment),
+            'Payment',
+            _cart.hasPriceRange
+                ? 'Pay on delivery. The final price within the range is confirmed with you before delivery.'
+                : 'Pay on delivery',
+            Icons.payments_outlined,
           ),
 
           // Delivery Instructions (if provided)
@@ -2208,9 +2203,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
             child: Column(
               children: [
-                _buildTotalRow('Subtotal', _cart.subtotal),
+                _buildTotalRow('Subtotal', _cart.subtotal, max: _cart.totalMax),
                 const Divider(),
-                _buildTotalRow('Total', _cart.total, isTotal: true),
+                _buildTotalRow(_cart.hasPriceRange ? 'Estimated total' : 'Total',
+                    _cart.total,
+                    max: _cart.totalMax, isTotal: true),
               ],
             ),
           ),
@@ -2252,7 +2249,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 ),
               ),
               Text(
-                '${item.totalPrice.toStringAsFixed(0)} ${item.currency}',
+                CurrencyFormatter.formatRange(item.totalPrice, item.totalPriceMax,
+                    currency: item.currency),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppTheme.textPrimary,
@@ -2388,60 +2386,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     return '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
   }
 
-  String _getPaymentMethodDisplayNameForReview(String method) {
-    // Check if it's a saved payment method ID
-    if (_savedPaymentMethods.isNotEmpty) {
-      try {
-        final savedMethod = _savedPaymentMethods.firstWhere(
-          (pm) => pm.id == method,
-        );
-        return savedMethod.formattedDisplay;
-      } catch (e) {
-        // Not a saved method, treat as manual selection
-      }
-    }
-    
-    // Handle manual payment method selections
-    switch (method.toLowerCase()) {
-      case 'card':
-        return 'Credit/Debit Card';
-      case 'momo':
-        return 'Mobile Money (MOMO)';
-      case 'cash':
-        return 'Cash on Delivery';
-      default:
-        return method.substring(0, 1).toUpperCase() + method.substring(1);
-    }
-  }
-
-  IconData _getPaymentMethodIconForReview(String method) {
-    // Check if it's a saved payment method ID
-    if (_savedPaymentMethods.isNotEmpty) {
-      try {
-        final savedMethod = _savedPaymentMethods.firstWhere(
-          (pm) => pm.id == method,
-        );
-        return savedMethod.type.toString().contains('card') 
-            ? Icons.credit_card 
-            : Icons.phone_android;
-      } catch (e) {
-        // Not a saved method, treat as manual selection
-      }
-    }
-    
-    // Handle manual payment method selections
-    switch (method.toLowerCase()) {
-      case 'card':
-        return Icons.credit_card;
-      case 'momo':
-        return Icons.phone_android;
-      case 'cash':
-        return Icons.payments_outlined;
-      default:
-        return Icons.payment;
-    }
-  }
-
   Widget _buildSummarySection(String title, String content, IconData icon) {
     return Container(
       padding: const EdgeInsets.all(16),
@@ -2479,7 +2423,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     );
   }
 
-  Widget _buildTotalRow(String label, double amount, {bool isTotal = false}) {
+  Widget _buildTotalRow(String label, double amount,
+      {double? max, bool isTotal = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -2493,12 +2438,16 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       isTotal ? AppTheme.textPrimary : AppTheme.textSecondary,
                 ),
           ),
-          Text(
-            '${amount.toStringAsFixed(0)} XAF',
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+            CurrencyFormatter.formatRange(amount, max),
+            textAlign: TextAlign.end,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: isTotal ? AppTheme.accentColor : AppTheme.textPrimary,
                 ),
+            ),
           ),
         ],
       ),
@@ -2544,13 +2493,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         } else if (_getSelectedAddress() == null) {
           canProceed = false;
           errorMessage = 'Please select a delivery address';
-        } else if (_selectedPayment.isEmpty) {
-          canProceed = false;
-          errorMessage = 'Please select a payment method';
-        } else if (_isMomoPaymentSelected() &&
-            _getMomoPhoneNumber().isEmpty) {
-          canProceed = false;
-          errorMessage = 'Please enter your mobile money phone number';
         }
         break;
     }
@@ -2610,7 +2552,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                   child: OutlinedButton(
                     onPressed: () {
                       setState(() {
-                        _currentStep--;
+                        // Step 1 (payment) is skipped: pay on delivery only.
+                        _currentStep = _currentStep == 2 ? 0 : _currentStep - 1;
                       });
                     },
                     style: OutlinedButton.styleFrom(
@@ -2634,7 +2577,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       ? () {
                           if (_currentStep < 3) {
                             setState(() {
-                              _currentStep++;
+                              _currentStep = _currentStep == 0 ? 2 : _currentStep + 1;
                             });
                           } else {
                             _placeOrder();
@@ -2689,41 +2632,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         throw Exception('Please select a delivery address');
       }
 
-      if (_isMomoPaymentSelected() && _getMomoPhoneNumber().isEmpty) {
-        throw Exception('Please enter your mobile money phone number');
-      }
-
-      // Determine the payment method from selection
-      PaymentMethod paymentMethod;
-
-      // Check if selected payment is a saved method (by ID)
-      final savedMethod = _savedPaymentMethods
-          .where((method) => method.id == _selectedPayment)
-          .firstOrNull;
-
-      if (savedMethod != null) {
-        // Use saved payment method
-        // Map saved method type to PaymentMethod enum
-        switch (savedMethod.type.toLowerCase()) {
-          case 'mobile_money':
-          case 'momo':
-            paymentMethod = PaymentMethod.momo;
-            break;
-          case 'card':
-            paymentMethod = PaymentMethod.card;
-            break;
-          default:
-            paymentMethod = PaymentMethod.cash;
-        }
-// print('DEBUG: Using saved payment method: ${savedMethod.type} -> ${paymentMethod.name}');
-      } else {
-        // Use manually entered payment method
-        paymentMethod = PaymentMethod.values.firstWhere(
-          (method) => method.name == _selectedPayment,
-          orElse: () => PaymentMethod.cash,
-        );
-// print('DEBUG: Using manual payment method: $_selectedPayment -> ${paymentMethod.name}');
-      }
+      // Every order is paid on delivery.
+      const paymentMethod = PaymentMethod.cash;
 
       // Create payment request with customizations
       final itemsWithCustomizations = _cart.items.map((item) {
@@ -3154,16 +3064,18 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final lines = items
         .map(
           (item) =>
-              '- ${item.cakeTitle} (${item.selectedSize}, ${item.selectedFlavor}) x${item.quantity} — ${item.totalPrice.toStringAsFixed(0)} ${item.currency}',
+              '- ${item.cakeTitle} (${item.selectedSize}, ${item.selectedFlavor}) x${item.quantity} — ${CurrencyFormatter.formatRange(item.totalPrice, item.totalPriceMax, currency: item.currency)}',
         )
         .join('\n');
     final total = items.fold<double>(0, (sum, item) => sum + item.totalPrice);
+    final totalMax =
+        items.fold<double>(0, (sum, item) => sum + item.totalPriceMax);
     final currency = items.isEmpty ? 'XAF' : items.first.currency;
     final l10n = AppLocalizations.of(context)!;
     final idLine = orderId == null || orderId.isEmpty
         ? ''
         : '\n${l10n.whatsappOrderRef(orderId)}';
-    return '${ShopWhatsApp.introduce(l10n, name, l10n.whatsappOrderTheseCakes)}\n\n$lines\n${l10n.total}: ${total.toStringAsFixed(0)} $currency$idLine';
+    return '${ShopWhatsApp.introduce(l10n, name, l10n.whatsappOrderTheseCakes)}\n\n$lines\n${l10n.total}: ${CurrencyFormatter.formatRange(total, totalMax, currency: currency)}\nPayment: on delivery$idLine';
   }
 
   void _showOrderSuccessDialog(String orderId) {

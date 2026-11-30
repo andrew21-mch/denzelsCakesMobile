@@ -89,6 +89,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                         'Unknown Customer',
                     'total': (order['total'] ?? 0)
                         .toDouble(), // Convert from cents if needed
+                    'totalMax': order['totalMax'],
                     'status': order['fulfillmentStatus'] ?? 'pending',
                     'date':
                         order['createdAt'] ?? DateTime.now().toIso8601String(),

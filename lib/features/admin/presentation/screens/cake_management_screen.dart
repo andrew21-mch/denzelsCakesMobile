@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import 'package:denzels_cakes/shared/theme/app_theme.dart';
 import 'package:denzels_cakes/core/services/admin_api_service_new.dart';
 import 'package:denzels_cakes/features/admin/presentation/screens/add_cake_screen.dart';
@@ -406,6 +407,7 @@ class _CakeManagementScreenState extends State<CakeManagementScreen> {
     final isAvailable = cake['isAvailable'] ?? false;
     final images = List<String>.from(cake['images'] ?? []);
     final basePrice = (cake['basePrice'] ?? 0).toDouble();
+    final maxPrice = (cake['maxPrice'] as num?)?.toDouble();
 
     return Card(
       margin: const EdgeInsets.only(bottom: 16),
@@ -557,7 +559,7 @@ class _CakeManagementScreenState extends State<CakeManagementScreen> {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'From ${basePrice.toInt()} XAF',
+                            CurrencyFormatter.formatRange(basePrice, maxPrice),
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w600,
@@ -696,6 +698,7 @@ class _CakeManagementScreenState extends State<CakeManagementScreen> {
       context,
       title: cake['title']?.toString() ?? 'Cake',
       price: price is num ? price : 0,
+      maxPrice: cake['maxPrice'] as num?,
       description: cake['description']?.toString(),
       id: cake['_id']?.toString() ?? cake['id']?.toString(),
     );

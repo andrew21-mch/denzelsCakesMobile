@@ -7,7 +7,6 @@ import '../../../../core/models/user_model.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../orders/presentation/screens/orders_screen.dart';
 import '../../../profile/presentation/screens/addresses_screen.dart';
-import '../../../profile/presentation/screens/payment_methods_screen.dart';
 import '../../../profile/presentation/screens/contact_us_screen.dart';
 import '../../../profile/presentation/screens/language_screen.dart';
 import '../../../profile/presentation/screens/privacy_security_screen.dart';
@@ -309,15 +308,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         onTap: () {
                           Navigator.of(context).push(MaterialPageRoute(
                             builder: (context) => const AddressesScreen(),
-                          ));
-                        },
-                      ),
-                      _settingsTile(
-                        icon: Icons.payment_outlined,
-                        title: l10n.paymentMethods,
-                        onTap: () {
-                          Navigator.of(context).push(MaterialPageRoute(
-                            builder: (context) => const PaymentMethodsScreen(),
                           ));
                         },
                       ),

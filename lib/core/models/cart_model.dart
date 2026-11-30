@@ -5,7 +5,11 @@ class CartItem {
   final String cakeImageUrl;
   final String selectedSize;
   final String selectedFlavor;
+  /// Lowest unit price (bottom of the range).
   final double unitPrice;
+
+  /// Highest unit price when the cake is priced as a range.
+  final double? unitPriceMax;
   final int quantity;
   final String currency;
   final Map<String, dynamic>? customizations;
@@ -18,12 +22,18 @@ class CartItem {
     required this.selectedSize,
     required this.selectedFlavor,
     required this.unitPrice,
+    this.unitPriceMax,
     required this.quantity,
     this.currency = 'XAF',
     this.customizations,
   });
 
   double get totalPrice => unitPrice * quantity;
+
+  bool get hasPriceRange =>
+      unitPriceMax != null && unitPriceMax! > unitPrice;
+
+  double get totalPriceMax => (hasPriceRange ? unitPriceMax! : unitPrice) * quantity;
 
   CartItem copyWith({
     String? id,
@@ -33,6 +43,7 @@ class CartItem {
     String? selectedSize,
     String? selectedFlavor,
     double? unitPrice,
+    double? unitPriceMax,
     int? quantity,
     String? currency,
     Map<String, dynamic>? customizations,
@@ -45,6 +56,7 @@ class CartItem {
       selectedSize: selectedSize ?? this.selectedSize,
       selectedFlavor: selectedFlavor ?? this.selectedFlavor,
       unitPrice: unitPrice ?? this.unitPrice,
+      unitPriceMax: unitPriceMax ?? this.unitPriceMax,
       quantity: quantity ?? this.quantity,
       currency: currency ?? this.currency,
       customizations: customizations ?? this.customizations,
@@ -60,6 +72,7 @@ class CartItem {
       selectedSize: json['selectedSize']?.toString() ?? '',
       selectedFlavor: json['selectedFlavor']?.toString() ?? '',
       unitPrice: (json['unitPrice'] as num?)?.toDouble() ?? 0.0,
+      unitPriceMax: (json['unitPriceMax'] as num?)?.toDouble(),
       quantity: (json['quantity'] as num?)?.toInt() ?? 1,
       currency: json['currency']?.toString() ?? 'XAF',
       customizations: json['customizations'] as Map<String, dynamic>?,
@@ -74,6 +87,7 @@ class CartItem {
         'selectedSize': selectedSize,
         'selectedFlavor': selectedFlavor,
         'unitPrice': unitPrice,
+        'unitPriceMax': unitPriceMax,
         'quantity': quantity,
         'currency': currency,
         'customizations': customizations,
@@ -96,6 +110,12 @@ class Cart {
   double get tax => 0.0; // Tax removed
 
   double get total => subtotal;
+
+  /// Top of the estimated total when some cakes are priced as ranges.
+  double get totalMax =>
+      items.fold(0.0, (sum, item) => sum + item.totalPriceMax);
+
+  bool get hasPriceRange => items.any((item) => item.hasPriceRange);
 
   bool get isEmpty => items.isEmpty;
   bool get isNotEmpty => items.isNotEmpty;

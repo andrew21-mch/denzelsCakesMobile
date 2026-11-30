@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'currency_formatter.dart';
+
 /// Opens WhatsApp or Facebook with a cake the shop can send to a customer.
 class CakeShare {
   static String linkFor(String? id) {
@@ -11,6 +13,7 @@ class CakeShare {
   static String message({
     required String title,
     required num price,
+    num? maxPrice,
     String? description,
     String? id,
   }) {
@@ -18,7 +21,7 @@ class CakeShare {
     final short = about.length > 140 ? '${about.substring(0, 137)}...' : about;
     return [
       title.trim(),
-      '${price.round()} XAF',
+      CurrencyFormatter.formatRange(price, maxPrice),
       if (short.isNotEmpty) short,
       "Denzel'sCakes",
       linkFor(id),
@@ -29,12 +32,14 @@ class CakeShare {
     BuildContext context, {
     required String title,
     required num price,
+    num? maxPrice,
     String? description,
     String? id,
   }) {
     final text = message(
       title: title,
       price: price,
+      maxPrice: maxPrice,
       description: description,
       id: id,
     );

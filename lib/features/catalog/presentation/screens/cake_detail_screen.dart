@@ -30,7 +30,7 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
   int _quantity = 1;
   CakeSize? _selectedSize;
   String? _selectedFlavor;
-  
+
   // REMOVED - Customization options moved to checkout page
   // final _customizationController = TextEditingController();
   // DateTime? _selectedDeliveryDate;
@@ -182,10 +182,7 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
 
     try {
       // Calculate price based on selected size
-      final basePrice = _cake!.basePrice;
-      final sizeMultiplier = _selectedSize!.multiplier;
-      final finalPrice =
-          _selectedSize!.basePriceOverride ?? (basePrice * sizeMultiplier);
+      final range = _cake!.priceRangeFor(_selectedSize);
 
       // REMOVED - Customizations will be handled in checkout page
       // final customizations = <String, dynamic>{};
@@ -197,7 +194,8 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
         cakeImageUrl: _cake!.images.isNotEmpty ? _cake!.images.first : '',
         selectedSize: _selectedSize!.name,
         selectedFlavor: _selectedFlavor!,
-        unitPrice: finalPrice,
+        unitPrice: range.min,
+        unitPriceMax: range.max > range.min ? range.max : null,
         quantity: _quantity,
         currency: 'XAF',
         customizations: null, // Customizations will be handled in checkout
@@ -364,6 +362,7 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
                   context,
                   title: cake.title,
                   price: cake.basePrice,
+                  maxPrice: cake.maxPrice,
                   description: cake.description,
                   id: cake.id,
                 ),
@@ -383,41 +382,39 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Title and Price
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            cake.title,
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.textPrimary,
-                                ),
+                    // Title and price (a range like "50 000 – 60 000 XAF")
+                    Text(
+                      cake.title,
+                      style:
+                          Theme.of(context).textTheme.headlineMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: AppTheme.textPrimary,
+                              ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentColor.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        cake.priceLabelFor(_selectedSize),
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.accentColor,
+                            ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      cake.hasPriceRange
+                          ? 'Final price is confirmed with you. Pay on delivery.'
+                          : 'Pay on delivery.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: AppTheme.textSecondary,
                           ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: AppTheme.accentColor.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Text(
-                            'XAF ${cake.basePrice.toStringAsFixed(2)}',
-                            style: Theme.of(context)
-                                .textTheme
-                                .titleLarge
-                                ?.copyWith(
-                                  fontWeight: FontWeight.bold,
-                                  color: AppTheme.accentColor,
-                                ),
-                          ),
-                        ),
-                      ],
                     ),
 
                     if (cake.effectiveCategories.isNotEmpty) ...[
@@ -649,13 +646,16 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
             ],
           ),
         ),
-        const Spacer(),
-        Text(
-          'Total: ${CartService.formatCurrency(_calculateTotalPrice())}',
-          style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-                color: AppTheme.accentColor,
-              ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'Total: ${_cake!.priceLabelFor(_selectedSize, quantity: _quantity)}',
+            textAlign: TextAlign.end,
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                  color: AppTheme.accentColor,
+                ),
+          ),
         ),
       ],
     );
@@ -1159,21 +1159,4 @@ class _CakeDetailScreenState extends State<CakeDetailScreen> {
     }
   }
   */
-
-  double _calculateTotalPrice() {
-    if (_cake == null) return 0.0;
-
-    double basePrice = _cake!.basePrice;
-
-    // Apply size multiplier if a size is selected
-    if (_selectedSize != null) {
-      if (_selectedSize!.basePriceOverride != null) {
-        basePrice = _selectedSize!.basePriceOverride!;
-      } else {
-        basePrice = _cake!.basePrice * _selectedSize!.multiplier;
-      }
-    }
-
-    return basePrice * _quantity;
-  }
 }

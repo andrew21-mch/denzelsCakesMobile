@@ -1,4 +1,5 @@
 import '../../../../core/utils/category_utils.dart';
+import '../../../../core/utils/currency_formatter.dart';
 
 class CakeSize {
   final String name;
@@ -32,7 +33,11 @@ class CakeStyle {
   final String description;
   final String? descriptionFr;
   final List<String> images;
+  /// Lowest price (bottom of the range).
   final double basePrice;
+
+  /// Highest price when the cake is priced as a range; null for a fixed price.
+  final double? maxPrice;
   final List<CakeSize> sizes;
   final List<String> flavors;
   final List<String> tags;
@@ -56,6 +61,7 @@ class CakeStyle {
     this.descriptionFr,
     required this.images,
     required this.basePrice,
+    this.maxPrice,
     required this.sizes,
     required this.flavors,
     required this.tags,
@@ -80,6 +86,7 @@ class CakeStyle {
         images:
             (json['images'] as List?)?.map((e) => e.toString()).toList() ?? [],
         basePrice: (json['basePrice'] as num?)?.toDouble() ?? 0.0,
+        maxPrice: (json['maxPrice'] as num?)?.toDouble(),
         sizes: (json['sizes'] as List?)
                 ?.map((e) => CakeSize.fromJson(e as Map<String, dynamic>))
                 .toList() ??
@@ -118,6 +125,7 @@ class CakeStyle {
         'descriptionFr': descriptionFr,
         'images': images,
         'basePrice': basePrice,
+        'maxPrice': maxPrice,
         'sizes': sizes.map((e) => e.toJson()).toList(),
         'flavors': flavors,
         'tags': tags,
@@ -153,10 +161,34 @@ class CakeStyle {
     return size.basePriceOverride ?? (basePrice * size.multiplier);
   }
 
+  bool get hasPriceRange => maxPrice != null && maxPrice! > basePrice;
+
+  /// Unit price range for [size] (or the base size). Without a range,
+  /// min == max. A size scales the whole range.
+  ({double min, double max}) priceRangeFor([CakeSize? size]) {
+    final min = size == null
+        ? basePrice
+        : (size.basePriceOverride ?? basePrice * size.multiplier);
+    final ratio = hasPriceRange && basePrice > 0 ? maxPrice! / basePrice : 1.0;
+    return (min: min, max: min * ratio);
+  }
+
+  /// "50 000 – 60 000 XAF" (or "50 000 XAF" for a fixed price).
+  String get priceLabel {
+    final range = priceRangeFor();
+    return CurrencyFormatter.formatRange(range.min, range.max);
+  }
+
+  String priceLabelFor(CakeSize? size, {int quantity = 1}) {
+    final range = priceRangeFor(size);
+    return CurrencyFormatter.formatRange(
+        range.min * quantity, range.max * quantity);
+  }
+
   // Helper method to get formatted price in XAF
   String getFormattedPrice(String sizeName) {
-    final price = getPriceWithSize(sizeName);
-    return '${price.toInt()} XAF';
+    final size = sizes.where((s) => s.name == sizeName).firstOrNull;
+    return priceLabelFor(size);
   }
 
   // Helper method to get estimated prep time in hours

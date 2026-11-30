@@ -664,10 +664,9 @@ class _SearchScreenState extends State<SearchScreen> {
                         Expanded(
                           // Wrap price text in Expanded
                           child: Text(
-                            cake.sizes.isNotEmpty &&
-                                    cake.sizes.first.basePriceOverride != null
-                                ? '${cake.sizes.first.basePriceOverride} XAF'
-                                : '${cake.basePrice} XAF',
+                            cake.priceLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: Theme.of(context)
                                 .textTheme
                                 .titleSmall

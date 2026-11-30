@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/theme/app_theme.dart';
 
 class RecentOrdersCard extends StatelessWidget {
@@ -137,7 +138,9 @@ class RecentOrdersCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${(order['total'] ?? 0).toStringAsFixed(0)} XAF',
+                      CurrencyFormatter.formatRange(
+                          (order['total'] ?? 0) as num,
+                          order['totalMax'] as num?),
                       style: const TextStyle(
                         color: AppTheme.textPrimary,
                         fontWeight: FontWeight.bold,

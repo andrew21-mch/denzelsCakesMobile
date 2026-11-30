@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../shared/widgets/loading_overlay.dart';
 import '../../data/repositories/order_repository.dart';
@@ -198,7 +199,8 @@ class _OrdersScreenState extends State<OrdersScreen>
         final l10n = AppLocalizations.of(context)!;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(l10n.orderHasBeenCancelled(order['orderNumber']?.toString() ?? '')),
+            content: Text(l10n
+                .orderHasBeenCancelled(order['orderNumber']?.toString() ?? '')),
             backgroundColor: Colors.green,
           ),
         );
@@ -386,7 +388,10 @@ class _OrdersScreenState extends State<OrdersScreen>
                           ),
                     ),
                     Text(
-                      '${(order['total'] ?? 0).toStringAsFixed(0)} ${order['currency'] ?? 'XAF'}',
+                      CurrencyFormatter.formatRange(
+                          (order['total'] ?? 0) as num,
+                          order['totalMax'] as num?,
+                          currency: order['currency']?.toString() ?? 'XAF'),
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                             fontWeight: FontWeight.bold,
                             color: AppTheme.accentColor,
@@ -403,7 +408,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                         onPressed: () => _showCancelDialog(order),
                         style: OutlinedButton.styleFrom(
                           side: const BorderSide(color: Colors.red),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           minimumSize: const Size(60, 32),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(6),
@@ -422,7 +428,8 @@ class _OrdersScreenState extends State<OrdersScreen>
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: AppTheme.accentColor,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
                         minimumSize: const Size(60, 32),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(6),
@@ -513,8 +520,9 @@ class _OrdersScreenState extends State<OrdersScreen>
   }
 
   Widget _buildOrderItem(Map<String, dynamic> item) {
-    final customizations = item['customizations'] as Map<String, dynamic>? ?? {};
-    
+    final customizations =
+        item['customizations'] as Map<String, dynamic>? ?? {};
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: Container(
@@ -565,7 +573,9 @@ class _OrdersScreenState extends State<OrdersScreen>
                   ),
                 ),
                 Text(
-                  '${(item['totalPrice'] ?? 0).toStringAsFixed(0)} XAF',
+                  CurrencyFormatter.formatRange(
+                      (item['totalPrice'] ?? 0) as num,
+                      item['totalPriceMax'] as num?),
                   style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                         color: AppTheme.textPrimary,
@@ -573,7 +583,7 @@ class _OrdersScreenState extends State<OrdersScreen>
                 ),
               ],
             ),
-            
+
             // Show customizations if they exist
             if (customizations.isNotEmpty) ...[
               const SizedBox(height: 12),
@@ -597,17 +607,18 @@ class _OrdersScreenState extends State<OrdersScreen>
                           ),
                     ),
                     const SizedBox(height: 8),
-                    
+
                     // Show delivery date and time
                     if (customizations['deliveryDate'] != null) ...[
                       _buildCustomizationRow(
                         Icons.calendar_today,
                         'Delivery Date',
-                        _formatCustomizationDate(customizations['deliveryDate']),
+                        _formatCustomizationDate(
+                            customizations['deliveryDate']),
                       ),
                       const SizedBox(height: 4),
                     ],
-                    
+
                     if (customizations['deliveryTime'] != null) ...[
                       _buildCustomizationRow(
                         Icons.access_time,
@@ -616,18 +627,20 @@ class _OrdersScreenState extends State<OrdersScreen>
                       ),
                       const SizedBox(height: 4),
                     ],
-                    
+
                     // Show selected color
                     if (customizations['selectedColor'] != null) ...[
                       Row(
                         children: [
-                          const Icon(Icons.color_lens, size: 16, color: AppTheme.accentColor),
+                          const Icon(Icons.color_lens,
+                              size: 16, color: AppTheme.accentColor),
                           const SizedBox(width: 8),
                           Container(
                             width: 16,
                             height: 16,
                             decoration: BoxDecoration(
-                              color: _parseColor(customizations['selectedColor']),
+                              color:
+                                  _parseColor(customizations['selectedColor']),
                               shape: BoxShape.circle,
                               border: Border.all(color: Colors.grey.shade300),
                             ),
@@ -635,18 +648,21 @@ class _OrdersScreenState extends State<OrdersScreen>
                           const SizedBox(width: 8),
                           Text(
                             'Custom Color',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: AppTheme.textSecondary,
-                                ),
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: AppTheme.textSecondary,
+                                    ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 4),
                     ],
-                    
+
                     // Show special instructions
-                    if (customizations['specialInstructions'] != null && 
-                        customizations['specialInstructions'].toString().isNotEmpty) ...[
+                    if (customizations['specialInstructions'] != null &&
+                        customizations['specialInstructions']
+                            .toString()
+                            .isNotEmpty) ...[
                       _buildCustomizationRow(
                         Icons.note_outlined,
                         'Special Instructions',
@@ -654,19 +670,21 @@ class _OrdersScreenState extends State<OrdersScreen>
                       ),
                       const SizedBox(height: 4),
                     ],
-                    
+
                     // Show image count
-                    if (customizations['images'] != null && 
+                    if (customizations['images'] != null &&
                         (customizations['images'] as List).isNotEmpty) ...[
                       Row(
                         children: [
-                          const Icon(Icons.image, size: 16, color: AppTheme.accentColor),
+                          const Icon(Icons.image,
+                              size: 16, color: AppTheme.accentColor),
                           const SizedBox(width: 8),
                           Text(
                             '${(customizations['images'] as List).length} reference image(s)',
-                            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                  color: AppTheme.textSecondary,
-                                ),
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: AppTheme.textSecondary,
+                                    ),
                           ),
                         ],
                       ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../core/utils/auth_gate.dart';
 import 'package:flutter/services.dart';
 import '../../../../shared/theme/app_theme.dart';
@@ -297,7 +298,7 @@ class _CartScreenState extends State<CartScreen> {
                     ),
               ),
               Text(
-                CartService.formatCurrency(_cart.subtotal),
+                CurrencyFormatter.formatRange(_cart.subtotal, _cart.totalMax),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                       fontWeight: FontWeight.w600,
                       color: AppTheme.textPrimary,
@@ -336,11 +337,29 @@ class _CartScreenState extends State<CartScreen> {
                     ),
               ),
               Text(
-                CartService.formatCurrency(_cart.total),
+                CurrencyFormatter.formatRange(_cart.total, _cart.totalMax),
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       color: AppTheme.accentColor,
                     ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              const Icon(Icons.payments_outlined,
+                  size: 18, color: AppTheme.textSecondary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  _cart.hasPriceRange
+                      ? 'Pay on delivery. The final price is confirmed with you before delivery.'
+                      : 'Pay on delivery.',
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: AppTheme.textSecondary,
+                      ),
+                ),
               ),
             ],
           ),
@@ -438,7 +457,8 @@ class _CartScreenState extends State<CartScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          CartService.formatCurrency(item.unitPrice),
+                          CurrencyFormatter.formatRange(
+                              item.unitPrice, item.unitPriceMax),
                           style:
                               Theme.of(context).textTheme.titleSmall?.copyWith(
                                     fontWeight: FontWeight.bold,
@@ -555,11 +575,14 @@ class _CartScreenState extends State<CartScreen> {
             children: [
               const Icon(Icons.shopping_bag_outlined, size: 20),
               const SizedBox(width: 8),
-              Text(
-                '${l10n.checkoutWithTotal} • ${CartService.formatCurrency(_cart.total)}',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
+              Flexible(
+                child: Text(
+                  '${l10n.checkoutWithTotal} • ${CurrencyFormatter.formatRange(_cart.total, _cart.totalMax)}',
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ],

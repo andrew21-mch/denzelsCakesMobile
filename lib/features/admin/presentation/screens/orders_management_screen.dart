@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../../../shared/theme/app_theme.dart';
@@ -69,6 +70,7 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                   'customerEmail': _getCustomerEmail(order),
                   'total': (order['total'] ?? 0)
                       .toDouble(), // Convert from cents if needed
+                  'totalMax': order['totalMax'],
                   'currency': order['currency'] ?? 'XAF',
                   'status': order['fulfillmentStatus'] ?? 'pending',
                   'paymentStatus': order['paymentStatus'] ?? 'pending',
@@ -78,7 +80,8 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                   'items': (order['items'] as List?)
                           ?.map((item) => {
                                 'name': item['cakeStyleId']?['title'] ??
-                                    item['title'] ?? 'Unknown Item',
+                                    item['title'] ??
+                                    'Unknown Item',
                                 'quantity': item['quantity'] ?? 1,
                                 'price': (item['unitPrice'] ?? 0)
                                     .toDouble(), // Keep original value
@@ -88,6 +91,7 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                                 'cakeStyleId': item['cakeStyleId'],
                                 'unitPrice': item['unitPrice'],
                                 'totalPrice': item['totalPrice'],
+                                'totalPriceMax': item['totalPriceMax'],
                               })
                           .toList() ??
                       [],
@@ -417,7 +421,8 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    '${(order['total'] ?? 0).toStringAsFixed(0)} XAF',
+                    CurrencyFormatter.formatRange((order['total'] ?? 0) as num,
+                        order['totalMax'] as num?),
                     style: const TextStyle(
                       color: AppTheme.textPrimary,
                       fontWeight: FontWeight.bold,
@@ -574,7 +579,7 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                         [
                           _buildDetailRow('Name', order['customer']),
                           _buildDetailRow('Phone', order['customerPhone']),
-                          _buildDetailRow('Address', order['deliveryAddress'], 
+                          _buildDetailRow('Address', order['deliveryAddress'],
                               hasCoordinates: _hasCoordinates(order)),
                         ],
                       ),
@@ -585,7 +590,8 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                       _buildDetailSection(
                         'Order Items',
                         (order['items'] as List).map<Widget>((item) {
-                          return _buildItemDetailWithCustomizations(item, order['currency'] ?? 'XAF');
+                          return _buildItemDetailWithCustomizations(
+                              item, order['currency'] ?? 'XAF');
                         }).toList(),
                       ),
 
@@ -595,8 +601,11 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                       _buildDetailSection(
                         'Order Summary',
                         [
-                          _buildDetailRow('Total',
-                              '${order['total'].toStringAsFixed(0)} XAF'),
+                          _buildDetailRow(
+                              'Total',
+                              CurrencyFormatter.formatRange(
+                                  (order['total'] ?? 0) as num,
+                                  order['totalMax'] as num?)),
                           _buildDetailRow(
                               'Payment Status', order['paymentStatus']),
                           _buildDetailRow(
@@ -659,7 +668,8 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
     );
   }
 
-  Widget _buildDetailRow(String label, String value, {bool hasCoordinates = false}) {
+  Widget _buildDetailRow(String label, String value,
+      {bool hasCoordinates = false}) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
@@ -680,11 +690,13 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                 ? GestureDetector(
                     onTap: () => _openInGoogleMaps(value),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 8),
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 4, horizontal: 8),
                       decoration: BoxDecoration(
                         color: AppTheme.accentColor.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: AppTheme.accentColor.withOpacity(0.3)),
+                        border: Border.all(
+                            color: AppTheme.accentColor.withOpacity(0.3)),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
@@ -976,24 +988,24 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
           final city = address['city'] ?? '';
           final state = address['state'] ?? '';
           final country = address['country'] ?? '';
-          
+
           // Build formatted address
           final parts = <String>[];
           if (street.isNotEmpty) parts.add(street);
           if (city.isNotEmpty) parts.add(city);
           if (state.isNotEmpty) parts.add(state);
           if (country.isNotEmpty) parts.add(country);
-          
+
           return parts.join(', ');
         }
       }
-      
+
       // Fallback: try direct deliveryAddress field (old structure)
       final directAddress = order['deliveryAddress'];
       if (directAddress != null && directAddress.toString().isNotEmpty) {
         return directAddress.toString();
       }
-      
+
       // Final fallback: try guestDetails address
       final guestDetails = order['guestDetails'];
       if (guestDetails != null && guestDetails is Map<String, dynamic>) {
@@ -1004,7 +1016,7 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
           return '$street, $city'.trim().replaceAll(RegExp(r'^,|,$'), '');
         }
       }
-      
+
       return 'Address not available';
     } catch (e) {
       return 'Address error';
@@ -1020,9 +1032,12 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
         if (address != null && address is Map<String, dynamic>) {
           final lat = address['latitude'];
           final lng = address['longitude'];
-          return lat != null && lng != null && 
-                 lat != 0 && lng != 0 && 
-                 lat is num && lng is num;
+          return lat != null &&
+              lng != null &&
+              lat != 0 &&
+              lng != 0 &&
+              lat is num &&
+              lng is num;
         }
       }
       return false;
@@ -1035,19 +1050,20 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
     try {
       // Try to get coordinates first
       final coordinates = _getCoordinatesFromOrder(addressText);
-      
+
       if (coordinates != null) {
         // Use coordinates for more accurate location
         final lat = coordinates['lat'];
         final lng = coordinates['lng'];
         final url = 'https://www.google.com/maps/search/?api=1&query=$lat,$lng';
-        
+
         _launchUrl(url);
       } else {
         // Fallback to address search
         final encodedAddress = Uri.encodeComponent(addressText);
-        final url = 'https://www.google.com/maps/search/?api=1&query=$encodedAddress';
-        
+        final url =
+            'https://www.google.com/maps/search/?api=1&query=$encodedAddress';
+
         _launchUrl(url);
       }
     } catch (e) {
@@ -1069,12 +1085,13 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
       for (final order in _orders) {
         if (order['deliveryAddress'] == addressText) {
           final deliveryDetails = order['deliveryDetails'];
-          if (deliveryDetails != null && deliveryDetails is Map<String, dynamic>) {
+          if (deliveryDetails != null &&
+              deliveryDetails is Map<String, dynamic>) {
             final address = deliveryDetails['address'];
             if (address != null && address is Map<String, dynamic>) {
               final lat = address['latitude']?.toDouble();
               final lng = address['longitude']?.toDouble();
-              
+
               if (lat != null && lng != null && lat != 0 && lng != 0) {
                 return {'lat': lat, 'lng': lng};
               }
@@ -1120,30 +1137,33 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
     }
   }
 
-  Widget _buildItemDetailWithCustomizations(Map<String, dynamic> item, String currency) {
+  Widget _buildItemDetailWithCustomizations(
+      Map<String, dynamic> item, String currency) {
     // Handle customizations - can be Map or null
     Map<String, dynamic> customizations = {};
     if (item['customizations'] != null) {
       if (item['customizations'] is Map) {
-        customizations = Map<String, dynamic>.from(item['customizations'] as Map);
+        customizations =
+            Map<String, dynamic>.from(item['customizations'] as Map);
       } else if (item['customizations'] is String) {
         // Try to parse if it's a JSON string
         try {
           final decoded = Map<String, dynamic>.from(
-            json.decode(item['customizations'] as String)
-          );
+              json.decode(item['customizations'] as String));
           customizations = decoded;
         } catch (e) {
           // If parsing fails, use empty map
         }
       }
     }
-    
+
     // Debug: Print customizations to see what we're working with
     print('DEBUG: Admin Orders Management - Item: ${item['name']}');
-    print('DEBUG: Admin Orders Management - Customizations raw: ${item['customizations']}');
-    print('DEBUG: Admin Orders Management - Customizations parsed: $customizations');
-    
+    print(
+        'DEBUG: Admin Orders Management - Customizations raw: ${item['customizations']}');
+    print(
+        'DEBUG: Admin Orders Management - Customizations parsed: $customizations');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
@@ -1189,7 +1209,7 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
               ),
             ],
           ),
-          
+
           // Customizations
           if (customizations.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -1198,7 +1218,8 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
               decoration: BoxDecoration(
                 color: AppTheme.accentColor.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.accentColor.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: AppTheme.accentColor.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1222,27 +1243,27 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                     ],
                   ),
                   const SizedBox(height: 12),
-                  
+
                   // Delivery Date
-                  if (customizations['deliveryDate'] != null && 
+                  if (customizations['deliveryDate'] != null &&
                       customizations['deliveryDate'].toString().isNotEmpty)
                     _buildCustomizationRow(
                       'Delivery Date',
                       _formatCustomizationDate(customizations['deliveryDate']),
                       icon: Icons.calendar_today,
                     ),
-                  
+
                   // Delivery Time
-                  if (customizations['deliveryTime'] != null && 
+                  if (customizations['deliveryTime'] != null &&
                       customizations['deliveryTime'].toString().isNotEmpty)
                     _buildCustomizationRow(
                       'Delivery Time',
                       _formatCustomizationTime(customizations['deliveryTime']),
                       icon: Icons.access_time,
                     ),
-                  
+
                   // Selected Color
-                  if (customizations['selectedColor'] != null && 
+                  if (customizations['selectedColor'] != null &&
                       customizations['selectedColor'].toString().isNotEmpty)
                     _buildCustomizationRow(
                       'Custom Color',
@@ -1250,16 +1271,18 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
                       color: _parseColor(customizations['selectedColor']),
                       icon: Icons.color_lens,
                     ),
-                  
+
                   // Special Instructions
-                  if (customizations['specialInstructions'] != null && 
-                      customizations['specialInstructions'].toString().isNotEmpty)
+                  if (customizations['specialInstructions'] != null &&
+                      customizations['specialInstructions']
+                          .toString()
+                          .isNotEmpty)
                     _buildCustomizationRow(
                       'Special Instructions',
                       customizations['specialInstructions'].toString(),
                       icon: Icons.notes,
                     ),
-                  
+
                   // Reference Images
                   if (_getImageCount(customizations) > 0)
                     _buildCustomizationRow(
@@ -1276,7 +1299,8 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
     );
   }
 
-  Widget _buildCustomizationRow(String label, String value, {Color? color, IconData? icon}) {
+  Widget _buildCustomizationRow(String label, String value,
+      {Color? color, IconData? icon}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -1332,12 +1356,12 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
 
   Color? _parseColor(dynamic colorData) {
     if (colorData == null) return null;
-    
+
     try {
       if (colorData is String) {
         String hex = colorData.trim();
         hex = hex.replaceAll('#', '').replaceAll('0x', '').replaceAll('0X', '');
-        
+
         if (hex.length == 6) {
           hex = 'FF$hex';
         } else if (hex.length == 8) {
@@ -1346,7 +1370,7 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
           print('DEBUG: Invalid hex color format: $colorData');
           return null;
         }
-        
+
         final colorValue = int.parse(hex, radix: 16);
         return Color(colorValue);
       } else if (colorData is Map) {
@@ -1406,7 +1430,7 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
   int _getImageCount(Map<String, dynamic> customizations) {
     final images = customizations['images'] as List?;
     final referenceImages = customizations['referenceImages'] as List?;
-    
+
     if (images != null && images.isNotEmpty) {
       return images.length;
     }
@@ -1425,14 +1449,14 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
           if (name != null) return name.toString();
         }
       }
-      
+
       // Check guestDetails
       if (order['guestDetails'] != null && order['guestDetails'] is Map) {
         final guestDetails = order['guestDetails'] as Map;
         final name = guestDetails['name'];
         if (name != null) return name.toString();
       }
-      
+
       return 'Unknown Customer';
     } catch (e) {
       print('DEBUG: Error getting customer name: $e');
@@ -1449,14 +1473,14 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
           if (phone != null) return phone.toString();
         }
       }
-      
+
       // Check guestDetails
       if (order['guestDetails'] != null && order['guestDetails'] is Map) {
         final guestDetails = order['guestDetails'] as Map;
         final phone = guestDetails['phone'];
         if (phone != null) return phone.toString();
       }
-      
+
       return 'No phone';
     } catch (e) {
       print('DEBUG: Error getting customer phone: $e');
@@ -1473,14 +1497,14 @@ class _OrdersManagementScreenState extends State<OrdersManagementScreen>
           if (email != null) return email.toString();
         }
       }
-      
+
       // Check guestDetails
       if (order['guestDetails'] != null && order['guestDetails'] is Map) {
         final guestDetails = order['guestDetails'] as Map;
         final email = guestDetails['email'];
         if (email != null) return email.toString();
       }
-      
+
       return 'No email';
     } catch (e) {
       print('DEBUG: Error getting customer email: $e');

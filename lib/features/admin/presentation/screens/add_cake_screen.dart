@@ -26,6 +26,7 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
   final _descriptionController = TextEditingController();
   final _descriptionFrController = TextEditingController();
   final _basePriceController = TextEditingController();
+  final _maxPriceController = TextEditingController();
   final _prepTimeController = TextEditingController(text: '1440');
   final _servingsController = TextEditingController(text: '8');
   final _picker = ImagePicker();
@@ -73,6 +74,8 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
     final price = cake['basePrice'];
     _basePriceController.text =
         price is num ? price.round().toString() : (price?.toString() ?? '');
+    final maxPrice = cake['maxPrice'];
+    if (maxPrice is num) _maxPriceController.text = maxPrice.round().toString();
     final prep = cake['prepTimeMinutes'];
     if (prep != null) _prepTimeController.text = prep.toString();
     final servings = cake['servingsEstimate'];
@@ -119,6 +122,7 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
     _descriptionController.dispose();
     _descriptionFrController.dispose();
     _basePriceController.dispose();
+    _maxPriceController.dispose();
     _prepTimeController.dispose();
     _servingsController.dispose();
     super.dispose();
@@ -159,18 +163,51 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
                     },
                   ),
                   const SizedBox(height: 12),
-                  TextFormField(
-                    controller: _basePriceController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'Price',
-                      prefixText: 'XAF ',
-                    ),
-                    validator: (value) {
-                      final price = double.tryParse(value?.trim() ?? '');
-                      if (price == null || price <= 0) return 'Enter a price';
-                      return null;
-                    },
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _basePriceController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Price from',
+                            hintText: '50000',
+                            suffixText: 'XAF',
+                          ),
+                          validator: (value) {
+                            final price = double.tryParse(value?.trim() ?? '');
+                            if (price == null || price <= 0) return 'Enter a price';
+                            return null;
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: TextFormField(
+                          controller: _maxPriceController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Price to',
+                            hintText: '60000',
+                            suffixText: 'XAF',
+                            helperText: 'Optional',
+                          ),
+                          validator: (value) {
+                            final text = value?.trim() ?? '';
+                            if (text.isEmpty) return null;
+                            final max = double.tryParse(text);
+                            final min = double.tryParse(
+                                _basePriceController.text.trim());
+                            if (max == null || max <= 0) return 'Enter a price';
+                            if (min != null && max < min) {
+                              return 'Must be at least "from"';
+                            }
+                            return null;
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
                   TextFormField(
@@ -663,6 +700,8 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
           'descriptionFr': null,
         'images': imageUrls,
         'basePrice': double.parse(_basePriceController.text.trim()),
+        // Range top; null clears it (fixed price).
+        'maxPrice': double.tryParse(_maxPriceController.text.trim()),
         'sizes': _sizes,
         'flavors': _flavors,
         'categories': _selectedCategories,
@@ -692,6 +731,7 @@ class _AddCakeScreenState extends State<AddCakeScreen> {
         context,
         title: _titleController.text.trim(),
         price: double.parse(_basePriceController.text.trim()),
+        maxPrice: double.tryParse(_maxPriceController.text.trim()),
         description: _descriptionController.text.trim(),
         id: id,
       );

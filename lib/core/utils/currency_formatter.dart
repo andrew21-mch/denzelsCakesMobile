@@ -21,6 +21,30 @@ class CurrencyFormatter {
     return '${value.toStringAsFixed(0)} $_currency';
   }
 
+  /// "50 000 XAF" — whole francs with thousands grouped.
+  static String formatAmount(num amount, {String currency = _currency}) {
+    return '${_group(amount.round())} $currency';
+  }
+
+  /// "50 000 – 60 000 XAF", or a single price when there is no real range.
+  static String formatRange(num min, num? max, {String currency = _currency}) {
+    if (max == null || max.round() <= min.round()) {
+      return formatAmount(min, currency: currency);
+    }
+    return '${_group(min.round())} – ${_group(max.round())} $currency';
+  }
+
+  static String _group(int value) {
+    final negative = value < 0;
+    final digits = value.abs().toString();
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('\u00A0');
+      buffer.write(digits[i]);
+    }
+    return negative ? '-$buffer' : buffer.toString();
+  }
+
   /// Format amount from minor units (cents) to major units and display
   static String formatFromMinorUnits(dynamic amountInMinorUnits) {
     if (amountInMinorUnits == null) return '0 $_currency';

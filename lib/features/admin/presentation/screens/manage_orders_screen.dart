@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import '../../../../core/utils/currency_formatter.dart';
 import '../../../../shared/theme/app_theme.dart';
 import '../../../../core/services/admin_api_service.dart';
 
@@ -253,7 +254,8 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
 
               // Order items with customizations
               ...((order['items'] as List).map((item) {
-                final customizations = item['customizations'] as Map<String, dynamic>? ?? {};
+                final customizations =
+                    item['customizations'] as Map<String, dynamic>? ?? {};
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Column(
@@ -281,7 +283,7 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
                           ),
                         ],
                       ),
-                      
+
                       // Customizations details
                       if (customizations.isNotEmpty) ...[
                         const SizedBox(height: 8),
@@ -294,32 +296,38 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
                               if (customizations['deliveryDate'] != null)
                                 _buildCustomizationRow(
                                   'Delivery Date',
-                                  _formatCustomizationDate(customizations['deliveryDate']),
+                                  _formatCustomizationDate(
+                                      customizations['deliveryDate']),
                                 ),
-                              
+
                               // Delivery Time
                               if (customizations['deliveryTime'] != null)
                                 _buildCustomizationRow(
                                   'Delivery Time',
                                   customizations['deliveryTime'].toString(),
                                 ),
-                              
+
                               // Selected Color
                               if (customizations['selectedColor'] != null)
                                 _buildCustomizationRow(
                                   'Custom Color',
                                   'Selected custom color',
-                                  color: _parseColor(customizations['selectedColor']),
+                                  color: _parseColor(
+                                      customizations['selectedColor']),
                                 ),
-                              
+
                               // Special Instructions
-                              if (customizations['specialInstructions'] != null && 
-                                  customizations['specialInstructions'].toString().isNotEmpty)
+                              if (customizations['specialInstructions'] !=
+                                      null &&
+                                  customizations['specialInstructions']
+                                      .toString()
+                                      .isNotEmpty)
                                 _buildCustomizationRow(
                                   'Special Instructions',
-                                  customizations['specialInstructions'].toString(),
+                                  customizations['specialInstructions']
+                                      .toString(),
                                 ),
-                              
+
                               // Reference Images (check both 'images' and 'referenceImages' for compatibility)
                               if (_getImageCount(customizations) > 0)
                                 _buildCustomizationRow(
@@ -578,8 +586,8 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
                   _buildDetailSection(
                       'Order Items',
                       (order['items'] as List)
-                          .map((item) =>
-                              _buildItemDetailWithCustomizations(item, order['currency']))
+                          .map((item) => _buildItemDetailWithCustomizations(
+                              item, order['currency']))
                           .toList()),
 
                   const SizedBox(height: 20),
@@ -599,7 +607,8 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
     );
   }
 
-  Widget _buildCustomizationRow(String label, String value, {Color? color, IconData? icon}) {
+  Widget _buildCustomizationRow(String label, String value,
+      {Color? color, IconData? icon}) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
@@ -655,15 +664,15 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
 
   Color? _parseColor(dynamic colorData) {
     if (colorData == null) return null;
-    
+
     try {
       if (colorData is String) {
         // Handle hex color strings like "#FF5722", "FF5722", "0xFF5722", or "#FFFFFFFF"
         String hex = colorData.trim();
-        
+
         // Remove common prefixes
         hex = hex.replaceAll('#', '').replaceAll('0x', '').replaceAll('0X', '');
-        
+
         // If it's 6 characters, add alpha channel
         if (hex.length == 6) {
           hex = 'FF$hex'; // Add alpha channel (fully opaque)
@@ -674,7 +683,7 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
           print('DEBUG: Invalid hex color format: $colorData');
           return null;
         }
-        
+
         // Parse as integer
         final colorValue = int.parse(hex, radix: 16);
         return Color(colorValue);
@@ -741,37 +750,45 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
     );
   }
 
-  Widget _buildItemDetailWithCustomizations(Map<String, dynamic> item, String currency) {
+  Widget _buildItemDetailWithCustomizations(
+      Map<String, dynamic> item, String currency) {
     // Handle customizations - can be Map or null
     Map<String, dynamic> customizations = {};
     if (item['customizations'] != null) {
       if (item['customizations'] is Map) {
-        customizations = Map<String, dynamic>.from(item['customizations'] as Map);
+        customizations =
+            Map<String, dynamic>.from(item['customizations'] as Map);
       } else if (item['customizations'] is String) {
         // Try to parse if it's a JSON string
         try {
           final decoded = Map<String, dynamic>.from(
-            json.decode(item['customizations'] as String)
-          );
+              json.decode(item['customizations'] as String));
           customizations = decoded;
         } catch (e) {
           // If parsing fails, use empty map
         }
       }
     }
-    
+
     // Debug: Print customizations to see what we're working with
     print('DEBUG: Admin - Item: ${item['title']}');
-    print('DEBUG: Admin - Customizations raw type: ${item['customizations'].runtimeType}');
+    print(
+        'DEBUG: Admin - Customizations raw type: ${item['customizations'].runtimeType}');
     print('DEBUG: Admin - Customizations raw: ${item['customizations']}');
     print('DEBUG: Admin - Customizations parsed: $customizations');
-    print('DEBUG: Admin - Customizations keys: ${customizations.keys.toList()}');
-    print('DEBUG: Admin - Has deliveryDate: ${customizations.containsKey('deliveryDate')}, value: ${customizations['deliveryDate']}');
-    print('DEBUG: Admin - Has deliveryTime: ${customizations.containsKey('deliveryTime')}, value: ${customizations['deliveryTime']}');
-    print('DEBUG: Admin - Has selectedColor: ${customizations.containsKey('selectedColor')}, value: ${customizations['selectedColor']}');
-    print('DEBUG: Admin - Has specialInstructions: ${customizations.containsKey('specialInstructions')}, value: ${customizations['specialInstructions']}');
-    print('DEBUG: Admin - Has images: ${customizations.containsKey('images')}, value: ${customizations['images']}');
-    
+    print(
+        'DEBUG: Admin - Customizations keys: ${customizations.keys.toList()}');
+    print(
+        'DEBUG: Admin - Has deliveryDate: ${customizations.containsKey('deliveryDate')}, value: ${customizations['deliveryDate']}');
+    print(
+        'DEBUG: Admin - Has deliveryTime: ${customizations.containsKey('deliveryTime')}, value: ${customizations['deliveryTime']}');
+    print(
+        'DEBUG: Admin - Has selectedColor: ${customizations.containsKey('selectedColor')}, value: ${customizations['selectedColor']}');
+    print(
+        'DEBUG: Admin - Has specialInstructions: ${customizations.containsKey('specialInstructions')}, value: ${customizations['specialInstructions']}');
+    print(
+        'DEBUG: Admin - Has images: ${customizations.containsKey('images')}, value: ${customizations['images']}');
+
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -783,7 +800,10 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            item['title'] ?? (item['cakeStyleId'] is Map ? item['cakeStyleId']['title'] : 'Unknown'),
+            item['title'] ??
+                (item['cakeStyleId'] is Map
+                    ? item['cakeStyleId']['title']
+                    : 'Unknown'),
             style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
@@ -799,12 +819,12 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
             children: [
               Text('Unit Price: ${item['unitPrice']} $currency'),
               Text(
-                'Total: ${item['totalPrice']} $currency',
+                'Total: ${CurrencyFormatter.formatRange((item['totalPrice'] ?? 0) as num, item['totalPriceMax'] as num?, currency: currency.toString())}',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
             ],
           ),
-          
+
           // Customizations
           if (customizations.isNotEmpty) ...[
             const SizedBox(height: 12),
@@ -813,7 +833,8 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
               decoration: BoxDecoration(
                 color: AppTheme.accentColor.withValues(alpha: 0.05),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.accentColor.withValues(alpha: 0.3)),
+                border: Border.all(
+                    color: AppTheme.accentColor.withValues(alpha: 0.3)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -837,27 +858,27 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
                     ],
                   ),
                   const SizedBox(height: 12),
-                  
+
                   // Delivery Date
-                  if (customizations['deliveryDate'] != null && 
+                  if (customizations['deliveryDate'] != null &&
                       customizations['deliveryDate'].toString().isNotEmpty)
                     _buildCustomizationRow(
                       'Delivery Date',
                       _formatCustomizationDate(customizations['deliveryDate']),
                       icon: Icons.calendar_today,
                     ),
-                  
+
                   // Delivery Time
-                  if (customizations['deliveryTime'] != null && 
+                  if (customizations['deliveryTime'] != null &&
                       customizations['deliveryTime'].toString().isNotEmpty)
                     _buildCustomizationRow(
                       'Delivery Time',
                       _formatCustomizationTime(customizations['deliveryTime']),
                       icon: Icons.access_time,
                     ),
-                  
+
                   // Selected Color
-                  if (customizations['selectedColor'] != null && 
+                  if (customizations['selectedColor'] != null &&
                       customizations['selectedColor'].toString().isNotEmpty)
                     _buildCustomizationRow(
                       'Custom Color',
@@ -865,17 +886,19 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
                       color: _parseColor(customizations['selectedColor']),
                       icon: Icons.color_lens,
                     ),
-                  
+
                   // Special Instructions
-                  if (customizations['specialInstructions'] != null && 
-                      customizations['specialInstructions'].toString().isNotEmpty) ...[
+                  if (customizations['specialInstructions'] != null &&
+                      customizations['specialInstructions']
+                          .toString()
+                          .isNotEmpty) ...[
                     _buildCustomizationRow(
                       'Special Instructions',
                       customizations['specialInstructions'].toString(),
                       icon: Icons.notes,
                     ),
                   ],
-                  
+
                   // Reference Images
                   if (_getImageCount(customizations) > 0)
                     _buildCustomizationRow(
@@ -956,7 +979,7 @@ class _ManageOrdersScreenState extends State<ManageOrdersScreen>
     // Check both 'images' and 'referenceImages' for compatibility
     final images = customizations['images'] as List?;
     final referenceImages = customizations['referenceImages'] as List?;
-    
+
     if (images != null && images.isNotEmpty) {
       return images.length;
     }
