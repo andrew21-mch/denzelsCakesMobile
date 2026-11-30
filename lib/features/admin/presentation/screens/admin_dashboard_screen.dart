@@ -17,6 +17,7 @@ import 'settings/user_roles_screen.dart';
 import 'settings/notifications_screen.dart';
 import 'settings/backup_sync_screen.dart';
 import 'settings/export_data_screen.dart';
+import 'settings/data_cleanup_screen.dart';
 import 'settings/custom_reports_screen.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -450,6 +451,19 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen>
                     context,
                     MaterialPageRoute(
                       builder: (context) => const ExportDataScreen(),
+                    ),
+                  );
+                },
+              ),
+              _buildSettingsItem(
+                'Clear Old Data',
+                'Remove old finished orders',
+                Icons.cleaning_services_outlined,
+                () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const DataCleanupScreen(),
                     ),
                   );
                 },
